@@ -1,8 +1,9 @@
 """Native DynamicCache KV Cassette utilities for Gemma 4 12B (Path A / Issue #5).
 
 Provides version-agnostic HuggingFace DynamicCache adapters (transformers 4.x & 5.x),
-exact RoPE position-shift rotation for independently encoded cassettes, Global-8-only
-sliding-window prefix masking, and cassette footprint accounting.
+exact RoPE position-shift rotation for independently encoded cassettes, BOS-anchored
+cassette slicing/concatenation (TurboRAG / KVLink style), Global-8-only sliding-window
+prefix masking, and cassette footprint accounting.
 """
 
 from __future__ import annotations
@@ -44,7 +45,6 @@ def set_cache_kv(
     seq_len = int(k.shape[2]) if total_seq_len is None else int(total_seq_len)
     if hasattr(cache, "layers"):
         layer = cache.layers[layer_idx]
-        # Respect sliding_window cap on DynamicSlidingWindowLayer if present
         sw = getattr(layer, "sliding_window", None)
         if isinstance(sw, int) and sw > 0 and k.shape[2] > sw:
             k = k[:, :, -sw:, :].contiguous()
@@ -91,6 +91,18 @@ def clone_cache(cache: Any) -> Any:
     return new_cache
 
 
+def slice_cache(cache: Any, start: int, end: int | None = None) -> Any:
+    """Extract token slice [start:end] from every layer of a DynamicCache."""
+    out = clone_cache(cache)
+    n_layers = get_num_cache_layers(out)
+    for i in range(n_layers):
+        k, v = get_cache_kv(out, i)
+        ks = k[:, :, start:end, :].contiguous()
+        vs = v[:, :, start:end, :].contiguous()
+        set_cache_kv(out, i, ks, vs, total_seq_len=int(ks.shape[2]))
+    return out
+
+
 def rotate_half(x: torch.Tensor) -> torch.Tensor:
     """Standard half-split RoPE rotation helper."""
     x1 = x[..., : x.shape[-1] // 2]
@@ -115,7 +127,6 @@ def apply_rope_to_key(
     cos_f = cos.float()
     sin_f = sin.float()
 
-    # Broadcast cos/sin from [B, T, D_r] or [1, T, D_r] to [B, 1, T, D_r]
     if cos_f.ndim == 3:
         cos_f = cos_f.unsqueeze(1)
         sin_f = sin_f.unsqueeze(1)
@@ -149,27 +160,49 @@ def compute_layer_cos_sin(
     return cos, sin
 
 
+def resolve_layer_types(model: Any, n_layers: int) -> list[str]:
+    """Resolve exact attention layer_types ('full_attention' vs 'sliding_attention') for Gemma 4."""
+    cfg = getattr(model, "config", None)
+    text_cfg = getattr(cfg, "text_config", cfg)
+    ltypes = getattr(text_cfg, "layer_types", None)
+    if isinstance(ltypes, (list, tuple)) and len(ltypes) == n_layers:
+        return [str(x) for x in ltypes]
+    return ["full_attention" if i in GLOBAL_LAYERS else "sliding_attention" for i in range(n_layers)]
+
+
 def concat_kv_cassettes(
     cassettes: list[Any],
     *,
     apply_rope_shift: bool = True,
     rotary_emb_per_layer: dict[int, tuple[Any, str | None]] | None = None,
+    encoded_start_positions: list[int] | None = None,
 ) -> Any:
     """Concatenate multiple independently encoded DynamicCache cassettes along sequence dim.
 
-    Each cassette i (length L_i) was encoded at positions 0..L_i-1.
-    When apply_rope_shift=True, cassette i's keys are rotated by delta_i = sum_{j<i} L_j
-    so the concatenated cache has exact contiguous RoPE positions 0..(sum L_i)-1.
+    Args:
+        cassettes: List of DynamicCache objects to concatenate in order.
+        apply_rope_shift: If True, rotate each cassette's keys by
+            delta_i = target_offset_i - encoded_start_positions[i].
+        rotary_emb_per_layer: Mapping layer_idx -> (rotary_emb_module, layer_type).
+        encoded_start_positions: Starting position_id at which each cassette was originally encoded.
+            Defaults to 0 for every cassette (standard standalone encoding).
+            For BOS-anchored slices encoded right after a shared anchor of length L_anchor,
+            pass [0, L_anchor, L_anchor, ...] so cassette 0 (anchor) shifts by 0,
+            cassette 1 shifts by 0, cassette 2 shifts by L_1, etc.
     """
     if not cassettes:
         raise ValueError("cassettes must be non-empty")
     if len(cassettes) == 1:
         return clone_cache(cassettes[0])
 
+    if encoded_start_positions is None:
+        encoded_start_positions = [0] * len(cassettes)
+    if len(encoded_start_positions) != len(cassettes):
+        raise ValueError("encoded_start_positions length must match cassettes length")
+
     base = clone_cache(cassettes[0])
     n_layers = get_num_cache_layers(base)
 
-    # Precompute cumulative sequence offsets using each cassette's true token length
     offsets: list[int] = [0]
     for c in cassettes[:-1]:
         offsets.append(offsets[-1] + get_cache_seq_len(c, 0))
@@ -180,8 +213,8 @@ def concat_kv_cassettes(
         v_list: list[torch.Tensor] = []
         for ci, c in enumerate(cassettes):
             k, v = get_cache_kv(c, layer_idx)
-            delta = offsets[ci]
-            if apply_rope_shift and delta > 0 and rotary_emb_per_layer is not None:
+            delta = offsets[ci] - encoded_start_positions[ci]
+            if apply_rope_shift and delta != 0 and rotary_emb_per_layer is not None:
                 rot_emb, ltype = rotary_emb_per_layer[layer_idx]
                 bsz, _nkv, slen, _hd = k.shape
                 delta_pos = torch.full((bsz, slen), delta, device=k.device, dtype=torch.long)
@@ -224,15 +257,15 @@ def compute_cassette_footprint_mib(
     }
 
 
-def make_sliding_prefix_mask_hook(prefix_len: int):
-    """Forward pre-hook for sliding-window layers that masks out [0:prefix_len] in attention_mask.
+def make_sliding_prefix_mask_hook(prefix_len: int, mask_start: int = 0):
+    """Forward pre-hook for sliding-window layers masking [mask_start:prefix_len] in attention_mask.
 
-    Guarantees mathematically zero attention from query/generation tokens to prefix KV
-    in sliding-window layers, isolating Global-8-only native KV recall cleanly.
+    Setting mask_start=0 blocks the entire prefix (including <bos>).
+    Setting mask_start=1 preserves the pos=0 <bos> attention sink while blocking all fact KV tokens.
     """
 
     def _hook(_mod: Any, args: tuple[Any, ...], kwargs: dict[str, Any]):
-        if prefix_len <= 0:
+        if prefix_len <= mask_start:
             return None
         mask = kwargs.get("attention_mask", None)
         if mask is None or not isinstance(mask, torch.Tensor):
@@ -240,7 +273,7 @@ def make_sliding_prefix_mask_hook(prefix_len: int):
         if mask.ndim == 4 and mask.shape[-1] > prefix_len:
             new_mask = mask.clone()
             min_val = torch.finfo(new_mask.dtype).min if new_mask.is_floating_point() else 0
-            new_mask[..., :prefix_len] = min_val
+            new_mask[..., mask_start:prefix_len] = min_val
             new_kwargs = dict(kwargs)
             new_kwargs["attention_mask"] = new_mask
             return args, new_kwargs
