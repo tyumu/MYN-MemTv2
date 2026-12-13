@@ -33,19 +33,40 @@ def get_cache_kv(cache: Any, layer_idx: int) -> tuple[torch.Tensor, torch.Tensor
     return cache.key_cache[layer_idx], cache.value_cache[layer_idx]
 
 
-def set_cache_kv(cache: Any, layer_idx: int, k: torch.Tensor, v: torch.Tensor) -> None:
-    """Overwrite (k, v) tensors for layer_idx in DynamicCache (4.x or 5.x)."""
+def set_cache_kv(
+    cache: Any,
+    layer_idx: int,
+    k: torch.Tensor,
+    v: torch.Tensor,
+    total_seq_len: int | None = None,
+) -> None:
+    """Overwrite (k, v) tensors for layer_idx in DynamicCache (4.x or 5.x) and sync length metadata."""
+    seq_len = int(k.shape[2]) if total_seq_len is None else int(total_seq_len)
     if hasattr(cache, "layers"):
         layer = cache.layers[layer_idx]
+        # Respect sliding_window cap on DynamicSlidingWindowLayer if present
+        sw = getattr(layer, "sliding_window", None)
+        if isinstance(sw, int) and sw > 0 and k.shape[2] > sw:
+            k = k[:, :, -sw:, :].contiguous()
+            v = v[:, :, -sw:, :].contiguous()
         layer.keys = k
         layer.values = v
+        if hasattr(layer, "cumulative_length"):
+            layer.cumulative_length = seq_len
     else:
         cache.key_cache[layer_idx] = k
         cache.value_cache[layer_idx] = v
+    if hasattr(cache, "_seen_tokens"):
+        cache._seen_tokens = seq_len
 
 
 def get_cache_seq_len(cache: Any, layer_idx: int = 0) -> int:
-    """Return sequence length stored at layer_idx."""
+    """Return cumulative sequence length stored at layer_idx."""
+    if hasattr(cache, "layers"):
+        layer = cache.layers[layer_idx]
+        if hasattr(layer, "cumulative_length") and layer.cumulative_length is not None:
+            return int(layer.cumulative_length)
+        return int(layer.keys.shape[2])
     k, _ = get_cache_kv(cache, layer_idx)
     return int(k.shape[2])
 
@@ -148,10 +169,11 @@ def concat_kv_cassettes(
     base = clone_cache(cassettes[0])
     n_layers = get_num_cache_layers(base)
 
-    # Precompute cumulative sequence offsets
+    # Precompute cumulative sequence offsets using each cassette's true token length
     offsets: list[int] = [0]
     for c in cassettes[:-1]:
         offsets.append(offsets[-1] + get_cache_seq_len(c, 0))
+    total_len = offsets[-1] + get_cache_seq_len(cassettes[-1], 0)
 
     for layer_idx in range(n_layers):
         k_list: list[torch.Tensor] = []
@@ -167,7 +189,13 @@ def concat_kv_cassettes(
                 k = apply_rope_to_key(k, cos, sin)
             k_list.append(k)
             v_list.append(v)
-        set_cache_kv(base, layer_idx, torch.cat(k_list, dim=2), torch.cat(v_list, dim=2))
+        set_cache_kv(
+            base,
+            layer_idx,
+            torch.cat(k_list, dim=2),
+            torch.cat(v_list, dim=2),
+            total_seq_len=total_len,
+        )
     return base
 
 
