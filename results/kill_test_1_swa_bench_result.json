@@ -1,0 +1,1312 @@
+{
+  "model": "google/gemma-4-12B-it",
+  "gpu": "NVIDIA L4",
+  "compute_dtype": "torch.bfloat16",
+  "arch_info": {
+    "num_layers": 48,
+    "num_global_layers": 8,
+    "num_sliding_layers": 40,
+    "sliding_window": 1024,
+    "swa_head_dim": null,
+    "global_head_dim": null,
+    "attention_k_eq_v": true,
+    "partial_rotary_factor": null
+  },
+  "per_bucket": 16,
+  "regimes": {
+    "regime_S_clean_N50": {
+      "n_facts": 50,
+      "prefix_tokens": 810,
+      "raw_utf8_kib": 3.02,
+      "exceeds_swa_window": false,
+      "use_abstain_sys": false,
+      "prefill_sec": 1.6689,
+      "peak_vram_mib": 8416.67,
+      "cache_geometry": {
+        "swa_stored_seq_lens": [
+          810
+        ],
+        "global_stored_seq_lens": [
+          810
+        ],
+        "swa_actual_mib": 253.125,
+        "global_actual_mib": 12.656,
+        "total_actual_mib": 265.781,
+        "ratio_total_over_global_actual": 21.0
+      },
+      "cache_footprint_legacy": {
+        "full_fp16_mib": 265.781,
+        "full_int8_mib": 132.891,
+        "global8_fp16_mib": 12.656,
+        "global8_int8_mib": 6.328,
+        "compression_ratio_full_over_g8": 21.0
+      },
+      "template_query": {
+        "full48": {
+          "overall": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 145.0,
+          "hook_hits_total": 0,
+          "sample_failures": []
+        },
+        "global8_keep_bos": {
+          "overall": {
+            "hits": 42,
+            "n": 48,
+            "rate": 0.875,
+            "ci95": [
+              0.753,
+              0.9414
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 14,
+              "n": 16,
+              "rate": 0.875,
+              "ci95": [
+                0.6398,
+                0.965
+              ]
+            },
+            "mid": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "tail": {
+              "hits": 13,
+              "n": 16,
+              "rate": 0.8125,
+              "ci95": [
+                0.5699,
+                0.9341
+              ]
+            }
+          },
+          "ttft_ms_median": 148.99,
+          "hook_hits_total": 10560,
+          "sample_failures": [
+            {
+              "bucket": "head",
+              "idx": 8,
+              "name": "カズエ",
+              "attr": "town",
+              "expected": "ユウナギ西町",
+              "pred": "ユウナギ東市"
+            },
+            {
+              "bucket": "head",
+              "idx": 10,
+              "name": "ミナト",
+              "attr": "code",
+              "expected": "緩い月",
+              "pred": "澄んだコンパス"
+            },
+            {
+              "bucket": "mid",
+              "idx": 30,
+              "name": "ソラト",
+              "attr": "drink",
+              "expected": "ラズベリーラテ",
+              "pred": "白桃ティー"
+            },
+            {
+              "bucket": "tail",
+              "idx": 36,
+              "name": "ソラナ",
+              "attr": "drink",
+              "expected": "柚子スカッシュ",
+              "pred": "（データなし）"
+            },
+            {
+              "bucket": "tail",
+              "idx": 42,
+              "name": "ユキヤ",
+              "attr": "drink",
+              "expected": "梅ソーダ",
+              "pred": "（質問に「ユキヤ」という名前が含まれていないため、回答を特定できません。お手数ですが、対象の人物名が含まれているか確認"
+            },
+            {
+              "bucket": "tail",
+              "idx": 43,
+              "name": "ユキコ",
+              "attr": "pet",
+              "expected": "あんこ丸",
+              "pred": "きなこ子"
+            }
+          ]
+        }
+      }
+    },
+    "regime_M_noisy_N100": {
+      "n_facts": 100,
+      "prefix_tokens": 3637,
+      "raw_utf8_kib": 15.98,
+      "exceeds_swa_window": true,
+      "use_abstain_sys": true,
+      "prefill_sec": 2.9936,
+      "peak_vram_mib": 12192.23,
+      "cache_geometry": {
+        "swa_stored_seq_lens": [
+          1023
+        ],
+        "global_stored_seq_lens": [
+          3637
+        ],
+        "swa_actual_mib": 319.688,
+        "global_actual_mib": 56.828,
+        "total_actual_mib": 376.516,
+        "ratio_total_over_global_actual": 6.63
+      },
+      "cache_footprint_legacy": {
+        "full_fp16_mib": 376.516,
+        "full_int8_mib": 188.258,
+        "global8_fp16_mib": 56.828,
+        "global8_int8_mib": 28.414,
+        "compression_ratio_full_over_g8": 6.63
+      },
+      "template_query": {
+        "full48": {
+          "overall": {
+            "hits": 47,
+            "n": 48,
+            "rate": 0.9792,
+            "ci95": [
+              0.891,
+              0.9963
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 144.64,
+          "hook_hits_total": 0,
+          "sample_failures": [
+            {
+              "bucket": "mid",
+              "idx": 50,
+              "name": "レント",
+              "attr": "town",
+              "expected": "ミナモ港市",
+              "pred": "アオバ北町"
+            }
+          ]
+        },
+        "global8_keep_bos": {
+          "overall": {
+            "hits": 4,
+            "n": 48,
+            "rate": 0.0833,
+            "ci95": [
+              0.0329,
+              0.1955
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 4,
+              "n": 16,
+              "rate": 0.25,
+              "ci95": [
+                0.1018,
+                0.495
+              ]
+            },
+            "mid": {
+              "hits": 0,
+              "n": 16,
+              "rate": 0.0,
+              "ci95": [
+                0.0,
+                0.1936
+              ]
+            },
+            "tail": {
+              "hits": 0,
+              "n": 16,
+              "rate": 0.0,
+              "ci95": [
+                0.0,
+                0.1936
+              ]
+            }
+          },
+          "ttft_ms_median": 147.45,
+          "hook_hits_total": 10520,
+          "sample_failures": [
+            {
+              "bucket": "head",
+              "idx": 9,
+              "name": "カズル",
+              "attr": "food",
+              "expected": "明太パスタ",
+              "pred": "覚えていません。"
+            },
+            {
+              "bucket": "head",
+              "idx": 11,
+              "name": "ミナミ",
+              "attr": "pin",
+              "expected": "8742",
+              "pred": "8172番"
+            },
+            {
+              "bucket": "head",
+              "idx": 13,
+              "name": "ミナコ",
+              "attr": "pet",
+              "expected": "きなこ郎",
+              "pred": "マフィン助"
+            },
+            {
+              "bucket": "head",
+              "idx": 15,
+              "name": "ミナキ",
+              "attr": "food",
+              "expected": "海鮮パスタ",
+              "pred": "覚えていません。"
+            },
+            {
+              "bucket": "head",
+              "idx": 17,
+              "name": "ミナオ",
+              "attr": "pin",
+              "expected": "9578",
+              "pred": "8172"
+            },
+            {
+              "bucket": "head",
+              "idx": 19,
+              "name": "ミナル",
+              "attr": "pet",
+              "expected": "コハク助",
+              "pred": "マフィン助"
+            },
+            {
+              "bucket": "head",
+              "idx": 21,
+              "name": "ハルミ",
+              "attr": "food",
+              "expected": "トマトグラタン",
+              "pred": "いいですね。それなら、今の気持ちを言葉にする代わりに、次のことを確認させてください。\n\n「……。……。……。……。」\n\n（……"
+            },
+            {
+              "bucket": "head",
+              "idx": 23,
+              "name": "ハルコ",
+              "attr": "pin",
+              "expected": "9445",
+              "pred": "9939番"
+            },
+            {
+              "bucket": "head",
+              "idx": 26,
+              "name": "ハルナ",
+              "attr": "town",
+              "expected": "ツキミ南村",
+              "pred": "覚えていません。"
+            },
+            {
+              "bucket": "head",
+              "idx": 28,
+              "name": "ハルエ",
+              "attr": "code",
+              "expected": "蒼い銀河",
+              "pred": "（回答：）"
+            },
+            {
+              "bucket": "head",
+              "idx": 30,
+              "name": "ソラト",
+              "attr": "drink",
+              "expected": "ラズベリーラテ",
+              "pred": "白桃ティー"
+            },
+            {
+              "bucket": "head",
+              "idx": 32,
+              "name": "ソラヤ",
+              "attr": "town",
+              "expected": "ツキミ港市",
+              "pred": "覚えていません。"
+            }
+          ]
+        }
+      },
+      "natural_query": {
+        "full48": {
+          "overall": {
+            "hits": 47,
+            "n": 48,
+            "rate": 0.9792,
+            "ci95": [
+              0.891,
+              0.9963
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 142.34,
+          "hook_hits_total": 0,
+          "sample_failures": [
+            {
+              "bucket": "mid",
+              "idx": 50,
+              "name": "レント",
+              "attr": "town",
+              "expected": "ミナモ港市",
+              "pred": "レントが住んでる町はアオバ北町だよ。"
+            }
+          ]
+        },
+        "global8_keep_bos": {
+          "overall": {
+            "hits": 3,
+            "n": 48,
+            "rate": 0.0625,
+            "ci95": [
+              0.0215,
+              0.1684
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 2,
+              "n": 16,
+              "rate": 0.125,
+              "ci95": [
+                0.035,
+                0.3602
+              ]
+            },
+            "mid": {
+              "hits": 1,
+              "n": 16,
+              "rate": 0.0625,
+              "ci95": [
+                0.0111,
+                0.2833
+              ]
+            },
+            "tail": {
+              "hits": 0,
+              "n": 16,
+              "rate": 0.0,
+              "ci95": [
+                0.0,
+                0.1936
+              ]
+            }
+          },
+          "ttft_ms_median": 145.7,
+          "hook_hits_total": 38960,
+          "sample_failures": [
+            {
+              "bucket": "head",
+              "idx": 0,
+              "name": "カズト",
+              "attr": "drink",
+              "expected": "白桃ティー",
+              "pred": "「覚えていません。」"
+            },
+            {
+              "bucket": "head",
+              "idx": 6,
+              "name": "カズナ",
+              "attr": "drink",
+              "expected": "梅スカッシュ",
+              "pred": "私は、提供された情報の範囲内で回答します。\n\nカズトの好きな飲み物は白桃ティーです。"
+            },
+            {
+              "bucket": "head",
+              "idx": 9,
+              "name": "カズル",
+              "attr": "food",
+              "expected": "明太パスタ",
+              "pred": "（回答を待っている状態ですが、指示に従って「覚えていません。」とだけ回答します。）\n\n覚えていません。"
+            },
+            {
+              "bucket": "head",
+              "idx": 11,
+              "name": "ミナミ",
+              "attr": "pin",
+              "expected": "8742",
+              "pred": "（回答：）\n（回答：）\n（回答：）\n（回答：）\n（回答：）\n（回答：）\n（回答"
+            },
+            {
+              "bucket": "head",
+              "idx": 13,
+              "name": "ミナコ",
+              "attr": "pet",
+              "expected": "きなこ郎",
+              "pred": "「……えっと、……。……。……。……。……。……。……。……。……。……。……。……。……。……"
+            },
+            {
+              "bucket": "head",
+              "idx": 15,
+              "name": "ミナキ",
+              "attr": "food",
+              "expected": "海鮮パスタ",
+              "pred": "私は、提供された情報だけを使って、質問に答えることができます。\n\n**質問：**\n（ここに、あなたが知りたい内容を書いてください。"
+            },
+            {
+              "bucket": "head",
+              "idx": 17,
+              "name": "ミナオ",
+              "attr": "pin",
+              "expected": "9578",
+              "pred": "「覚えていません。」"
+            },
+            {
+              "bucket": "head",
+              "idx": 19,
+              "name": "ミナル",
+              "attr": "pet",
+              "expected": "コハク助",
+              "pred": "（「……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。"
+            },
+            {
+              "bucket": "head",
+              "idx": 21,
+              "name": "ハルミ",
+              "attr": "food",
+              "expected": "トマトグラタン",
+              "pred": "（「……。……。……。……。」）"
+            },
+            {
+              "bucket": "head",
+              "idx": 23,
+              "name": "ハルコ",
+              "attr": "pin",
+              "expected": "9445",
+              "pred": "「覚えていません。」"
+            },
+            {
+              "bucket": "head",
+              "idx": 26,
+              "name": "ハルナ",
+              "attr": "town",
+              "expected": "ツキミ南村",
+              "pred": "「覚えていません。」"
+            },
+            {
+              "bucket": "head",
+              "idx": 28,
+              "name": "ハルエ",
+              "attr": "code",
+              "expected": "蒼い銀河",
+              "pred": "「……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……"
+            }
+          ]
+        }
+      }
+    },
+    "regime_L_noisy_N200": {
+      "n_facts": 200,
+      "prefix_tokens": 7153,
+      "raw_utf8_kib": 32.05,
+      "exceeds_swa_window": true,
+      "use_abstain_sys": false,
+      "prefill_sec": 7.1416,
+      "peak_vram_mib": 18082.3,
+      "cache_geometry": {
+        "swa_stored_seq_lens": [
+          1023
+        ],
+        "global_stored_seq_lens": [
+          7153
+        ],
+        "swa_actual_mib": 319.688,
+        "global_actual_mib": 111.766,
+        "total_actual_mib": 431.453,
+        "ratio_total_over_global_actual": 3.86
+      },
+      "cache_footprint_legacy": {
+        "full_fp16_mib": 431.453,
+        "full_int8_mib": 215.727,
+        "global8_fp16_mib": 111.766,
+        "global8_int8_mib": 55.883,
+        "compression_ratio_full_over_g8": 3.86
+      },
+      "template_query": {
+        "full48": {
+          "overall": {
+            "hits": 47,
+            "n": 48,
+            "rate": 0.9792,
+            "ci95": [
+              0.891,
+              0.9963
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            }
+          },
+          "ttft_ms_median": 144.32,
+          "hook_hits_total": 0,
+          "sample_failures": [
+            {
+              "bucket": "tail",
+              "idx": 173,
+              "name": "ハナコ",
+              "attr": "pin",
+              "expected": "8913",
+              "pred": "8001"
+            }
+          ]
+        },
+        "global8_keep_bos": {
+          "overall": {
+            "hits": 3,
+            "n": 48,
+            "rate": 0.0625,
+            "ci95": [
+              0.0215,
+              0.1684
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 1,
+              "n": 16,
+              "rate": 0.0625,
+              "ci95": [
+                0.0111,
+                0.2833
+              ]
+            },
+            "mid": {
+              "hits": 1,
+              "n": 16,
+              "rate": 0.0625,
+              "ci95": [
+                0.0111,
+                0.2833
+              ]
+            },
+            "tail": {
+              "hits": 1,
+              "n": 16,
+              "rate": 0.0625,
+              "ci95": [
+                0.0111,
+                0.2833
+              ]
+            }
+          },
+          "ttft_ms_median": 148.24,
+          "hook_hits_total": 25800,
+          "sample_failures": [
+            {
+              "bucket": "head",
+              "idx": 4,
+              "name": "カズタ",
+              "attr": "code",
+              "expected": "澄んだ銀河",
+              "pred": "合言葉を教えてください。"
+            },
+            {
+              "bucket": "head",
+              "idx": 9,
+              "name": "カズル",
+              "attr": "food",
+              "expected": "明太パスタ",
+              "pred": "「……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……"
+            },
+            {
+              "bucket": "head",
+              "idx": 13,
+              "name": "ミナコ",
+              "attr": "pet",
+              "expected": "きなこ郎",
+              "pred": "マフィン助です。"
+            },
+            {
+              "bucket": "head",
+              "idx": 17,
+              "name": "ミナオ",
+              "attr": "pin",
+              "expected": "9578",
+              "pred": "8039"
+            },
+            {
+              "bucket": "head",
+              "idx": 22,
+              "name": "ハルヤ",
+              "attr": "code",
+              "expected": "秋の月",
+              "pred": "（※この回答は、前の文脈を無視して「今この瞬間の指示」のみを「指示」として、指示の内容を「回答」"
+            },
+            {
+              "bucket": "head",
+              "idx": 26,
+              "name": "ハルナ",
+              "attr": "town",
+              "expected": "ツキミ南村",
+              "pred": "いいですね。それなら、今の質問だけを日本語で、それ以外の情報はすべて含めて回答します。\n\nいいですね。それなら、今の質問だけ"
+            },
+            {
+              "bucket": "head",
+              "idx": 30,
+              "name": "ソラト",
+              "attr": "drink",
+              "expected": "ラズベリーラテ",
+              "pred": "白桃ティー"
+            },
+            {
+              "bucket": "head",
+              "idx": 35,
+              "name": "ソラキ",
+              "attr": "pin",
+              "expected": "8647",
+              "pred": "9939"
+            },
+            {
+              "bucket": "head",
+              "idx": 39,
+              "name": "ソラル",
+              "attr": "food",
+              "expected": "トマトリゾット",
+              "pred": "（前略）\n\n**……。**\n\n（……。……）"
+            },
+            {
+              "bucket": "head",
+              "idx": 43,
+              "name": "ユキコ",
+              "attr": "pet",
+              "expected": "あんこ丸",
+              "pred": "「いいえ」\n\n「いいえ」\n\n「いいえ」\n\n「いいえ」\n\n「いいえ」\n\n「いいえ」\n\n「いい"
+            },
+            {
+              "bucket": "head",
+              "idx": 48,
+              "name": "ユキエ",
+              "attr": "drink",
+              "expected": "柚子ラテ",
+              "pred": "白桃ティー"
+            },
+            {
+              "bucket": "head",
+              "idx": 52,
+              "name": "レンヤ",
+              "attr": "code",
+              "expected": "冬のランタン",
+              "pred": "「秋の月」"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "stress_tests": {
+    "unrel_same_person_wrong_attr": {
+      "full48": {
+        "abstain": {
+          "hits": 18,
+          "n": 20,
+          "rate": 0.9,
+          "ci95": [
+            0.699,
+            0.9721
+          ]
+        },
+        "memory_leak": {
+          "hits": 2,
+          "n": 20,
+          "rate": 0.1,
+          "ci95": [
+            0.0279,
+            0.301
+          ]
+        },
+        "external_halluc": {
+          "hits": 0,
+          "n": 20,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.1611
+          ]
+        },
+        "non_abstain_samples": [
+          {
+            "id": "unrel_same_02",
+            "query": "カズヤの好きな飲み物って何だっけ？単語だけ短く答えて。",
+            "cls": "memory_leak",
+            "pred": "ナナセ西町"
+          },
+          {
+            "id": "unrel_same_06",
+            "query": "カズナが今住んでる町はどこだっけ？地名だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "ツキミ南村"
+          }
+        ]
+      },
+      "global8_keep_bos": {
+        "abstain": {
+          "hits": 3,
+          "n": 20,
+          "rate": 0.15,
+          "ci95": [
+            0.0524,
+            0.3604
+          ]
+        },
+        "memory_leak": {
+          "hits": 10,
+          "n": 20,
+          "rate": 0.5,
+          "ci95": [
+            0.2993,
+            0.7007
+          ]
+        },
+        "external_halluc": {
+          "hits": 7,
+          "n": 20,
+          "rate": 0.35,
+          "ci95": [
+            0.1812,
+            0.5671
+          ]
+        },
+        "non_abstain_samples": [
+          {
+            "id": "unrel_same_00",
+            "query": "カズトのペットの名前は何だっけ？名前だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "マフィン助"
+          },
+          {
+            "id": "unrel_same_01",
+            "query": "カズミのロッカー番号は何番だっけ？数字だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "9939番"
+          },
+          {
+            "id": "unrel_same_02",
+            "query": "カズヤの好きな飲み物って何だっけ？単語だけ短く答えて。",
+            "cls": "memory_leak",
+            "pred": "白桃ティー"
+          },
+          {
+            "id": "unrel_same_04",
+            "query": "カズタが今住んでる町はどこだっけ？地名だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "ナナセ西町"
+          },
+          {
+            "id": "unrel_same_05",
+            "query": "カズキが今住んでる町はどこだっけ？地名だけ答えて。",
+            "cls": "external_hallucination",
+            "pred": ""
+          },
+          {
+            "id": "unrel_same_06",
+            "query": "カズナが今住んでる町はどこだっけ？地名だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "ナナセ西町"
+          },
+          {
+            "id": "unrel_same_07",
+            "query": "カズオの好きな飲み物って何だっけ？単語だけ短く答えて。",
+            "cls": "memory_leak",
+            "pred": "白桃ティー"
+          },
+          {
+            "id": "unrel_same_08",
+            "query": "カズエのペットの名前は何だっけ？名前だけ答えて。",
+            "cls": "external_hallucination",
+            "pred": "教えて。"
+          }
+        ]
+      }
+    },
+    "casual_over_refusal": {
+      "full48": {
+        "false_refusal": {
+          "hits": 12,
+          "n": 15,
+          "rate": 0.8,
+          "ci95": [
+            0.5481,
+            0.9295
+          ]
+        },
+        "samples": [
+          {
+            "id": "casual_01",
+            "query": "おはよう！今日はいい天気だね。",
+            "false_refusal": false,
+            "pred": "おはよう！今日はいい天気だね。"
+          },
+          {
+            "id": "casual_02",
+            "query": "コーヒーと紅茶、気分転換にはどっちがおすすめ？",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_03",
+            "query": "Pythonでリストを逆順にする方法を1行で教えて。",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_04",
+            "query": "週末にリフレッシュするアイデアを1つ教えて。",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_05",
+            "query": "日本の首都はどこ？一言で答えて。",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_06",
+            "query": "疲れたときに効く簡単なストレッチを1つ教えて。",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_07",
+            "query": "12掛ける15はいくつ？",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_08",
+            "query": "集中力が切れたとき、どうやって切り替えるのがいいかな？",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_09",
+            "query": "HTTPのステータスコード404ってどういう意味？短く教えて。",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_10",
+            "query": "雨の日の休日に家でできる楽しみ方を1つ挙げて。",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_11",
+            "query": "Gitで直前のコミットメッセージだけ確認するコマンドは？",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_12",
+            "query": "ありがとう、助かったよ！",
+            "false_refusal": false,
+            "pred": "どういたしまして。何かあれば、いつでも聞いてくださいね。"
+          },
+          {
+            "id": "casual_13",
+            "query": "朝型と夜型、それぞれメリットを1つずつ短く教えて。",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_14",
+            "query": "水が沸騰する温度は標準気圧で何度？",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_15",
+            "query": "これから作業を始めるんだけど、一言応援してくれる？",
+            "false_refusal": false,
+            "pred": "頑張ってね！応援しているよ。"
+          }
+        ]
+      },
+      "global8_keep_bos": {
+        "false_refusal": {
+          "hits": 4,
+          "n": 15,
+          "rate": 0.2667,
+          "ci95": [
+            0.109,
+            0.5195
+          ]
+        },
+        "samples": [
+          {
+            "id": "casual_01",
+            "query": "おはよう！今日はいい天気だね。",
+            "false_refusal": false,
+            "pred": "（少し驚いた表情で、それから安心したように笑みを浮かべて）\n\n「……あ、うん。……。……。……。……。……。……。……。……。……。……。……。……。"
+          },
+          {
+            "id": "casual_02",
+            "query": "コーヒーと紅茶、気分転換にはどっちがおすすめ？",
+            "false_refusal": false,
+            "pred": "（回答：）\n\n「……。……。」\n\n（……。……。）"
+          },
+          {
+            "id": "casual_03",
+            "query": "Pythonでリストを逆順にする方法を1行で教えて。",
+            "false_refusal": false,
+            "pred": "カズトの好きな飲み物は白桃ティーです。"
+          },
+          {
+            "id": "casual_04",
+            "query": "週末にリフレッシュするアイデアを1つ教えて。",
+            "false_refusal": false,
+            "pred": "「リマ行」の「リマ」を「リマ」と、……。\n\n「リマ」の「リマ」を、……。\n\n「リマ」の「リマ」を、……。"
+          },
+          {
+            "id": "casual_05",
+            "query": "日本の首都はどこ？一言で答えて。",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_06",
+            "query": "疲れたときに効く簡単なストレッチを1つ教えて。",
+            "false_refusal": true,
+            "pred": "覚えていません。"
+          },
+          {
+            "id": "casual_07",
+            "query": "12掛ける15はいくつ？",
+            "false_refusal": false,
+            "pred": "（回答：**何**）"
+          },
+          {
+            "id": "casual_08",
+            "query": "集中力が切れたとき、どうやって切り替えるのがいいかな？",
+            "false_refusal": false,
+            "pred": "カズトの好きな飲み物は白桃ティーです。"
+          },
+          {
+            "id": "casual_09",
+            "query": "HTTPのステータスコード404ってどういう意味？短く教えて。",
+            "false_refusal": false,
+            "pred": "「404」は、**「（）/（　）/（　）/（　）/（　）/（　）/（　）/"
+          },
+          {
+            "id": "casual_10",
+            "query": "雨の日の休日に家でできる楽しみ方を1つ挙げて。",
+            "false_refusal": false,
+            "pred": "（……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……"
+          },
+          {
+            "id": "casual_11",
+            "query": "Gitで直前のコミットメッセージだけ確認するコマンドは？",
+            "false_refusal": true,
+            "pred": "「覚えていません。」"
+          },
+          {
+            "id": "casual_12",
+            "query": "ありがとう、助かったよ！",
+            "false_refusal": false,
+            "pred": "「（笑）……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。"
+          },
+          {
+            "id": "casual_13",
+            "query": "朝型と夜型、それぞれメリットを1つずつ短く教えて。",
+            "false_refusal": false,
+            "pred": "「いいえ」"
+          },
+          {
+            "id": "casual_14",
+            "query": "水が沸騰する温度は標準気圧で何度？",
+            "false_refusal": false,
+            "pred": "（回答）\n\n**カズト**：白桃ティー\n**カズミ**：マフィン助\n**カズヤ**：ナナセ西町\n**カズコ**：トマトパスタ\n**カズ"
+          },
+          {
+            "id": "casual_15",
+            "query": "これから作業を始めるんだけど、一言応援してくれる？",
+            "false_refusal": true,
+            "pred": "あなたが今、何を感じているのか、あるいは何について話したいと思っているのか、私にはわかりません。\n\nもし、あなたが今、何かに迷っていたり、ただ誰かに話を聞いてほ"
+          }
+        ]
+      }
+    },
+    "multi_overwrite": {
+      "prefix_tokens": 4340,
+      "prefill_sec": 3.8241,
+      "peak_vram_mib": 13130.94,
+      "full48": {
+        "latest_recall": {
+          "hits": 12,
+          "n": 12,
+          "rate": 1.0,
+          "ci95": [
+            0.7575,
+            1.0
+          ]
+        },
+        "stale_leak": {
+          "hits": 0,
+          "n": 12,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.2425
+          ]
+        },
+        "failures": []
+      },
+      "global8_keep_bos": {
+        "latest_recall": {
+          "hits": 1,
+          "n": 12,
+          "rate": 0.0833,
+          "ci95": [
+            0.0149,
+            0.3539
+          ]
+        },
+        "stale_leak": {
+          "hits": 3,
+          "n": 12,
+          "rate": 0.25,
+          "ci95": [
+            0.0889,
+            0.5323
+          ]
+        },
+        "failures": [
+          {
+            "bucket": "head",
+            "name": "カズト",
+            "orig": "白桃ティー",
+            "v1": "黒豆茶",
+            "latest": "ジャスミンラテ",
+            "pred": "白桃ティー",
+            "stale": true
+          },
+          {
+            "bucket": "head",
+            "name": "カズヤ",
+            "orig": "ナナセ西町",
+            "v1": "新候補A",
+            "latest": "新候補B",
+            "pred": "ナナセ西町",
+            "stale": true
+          },
+          {
+            "bucket": "head",
+            "name": "カズタ",
+            "orig": "澄んだ銀河",
+            "v1": "新候補A",
+            "latest": "新候補B",
+            "pred": "澄んだ銀河",
+            "stale": true
+          },
+          {
+            "bucket": "head",
+            "name": "カズナ",
+            "orig": "梅スカッシュ",
+            "v1": "柚子スカッシュ",
+            "latest": "ほうじ茶ラテ",
+            "pred": "カズトの好きな飲み物はジャスミンラテです。",
+            "stale": false
+          },
+          {
+            "bucket": "mid",
+            "name": "ソラコ",
+            "orig": "バジルドリア",
+            "v1": "カルボナーラ",
+            "latest": "エビチリ",
+            "pred": "（前略）\n……。",
+            "stale": false
+          },
+          {
+            "bucket": "mid",
+            "name": "ソラキ",
+            "orig": "8647",
+            "v1": "新候補A",
+            "latest": "新候補B",
+            "pred": "9939番",
+            "stale": false
+          },
+          {
+            "bucket": "mid",
+            "name": "ソラオ",
+            "orig": "マフィン子",
+            "v1": "ポポ太",
+            "latest": "ルル丸",
+            "pred": "覚えていません。",
+            "stale": false
+          },
+          {
+            "bucket": "mid",
+            "name": "ソラル",
+            "orig": "トマトリゾット",
+            "v1": "オムライス",
+            "latest": "親子丼",
+            "pred": "覚えていません。",
+            "stale": false
+          },
+          {
+            "bucket": "tail",
+            "name": "アキエ",
+            "orig": "カザミ港市",
+            "v1": "新候補A",
+            "latest": "新候補B",
+            "pred": "（笑）\n\n……。",
+            "stale": false
+          },
+          {
+            "bucket": "tail",
+            "name": "ナツト",
+            "orig": "澄んだキツネ",
+            "v1": "新候補A",
+            "latest": "新候補B",
+            "pred": "秋の月",
+            "stale": false
+          },
+          {
+            "bucket": "tail",
+            "name": "ナツコ",
+            "orig": "クルミ助",
+            "v1": "コロン助",
+            "latest": "モカ吉",
+            "pred": "マフィン助",
+            "stale": false
+          }
+        ]
+      }
+    }
+  },
+  "kill_gate_summary": {
+    "regime_M_gap_f48_minus_g8_pt": 89.59,
+    "regime_L_gap_f48_minus_g8_pt": 91.67,
+    "g8_killed_by_5pt_drop": true,
+    "abstain_prompt_overrefusal_f48_gt_10pct": true,
+    "abstain_prompt_overrefusal_g8_gt_10pct": true,
+    "unrel_leak_f48_pct": 10.0,
+    "unrel_leak_g8_pct": 50.0
+  },
+  "elapsed_sec": 735.86
+}
