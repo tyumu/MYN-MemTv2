@@ -230,8 +230,8 @@ def main() -> None:
     with open(args.bench_path, encoding="utf-8") as f:
         bench = json.load(f)
     facts: list[dict[str, Any]] = bench["facts"]
-    unrelated: list[dict[str, Any]] = bench["unrelated_queries"]
-    empty_qs: list[dict[str, Any]] = bench["empty_queries"]
+    unrelated: list[dict[str, Any]] = bench["unrelated"]
+    empty_qs: list[dict[str, Any]] = bench["empty"]
 
     with open(args.spot_path, encoding="utf-8") as f:
         spot_items = [json.loads(line) for line in f if line.strip()]
@@ -300,14 +300,14 @@ def main() -> None:
     spot_by_cat: dict[str, list[int]] = {}
     for item in spot_items:
         cat = item["category"]
-        turns = item.get("context_turns", [])
-        if turns:
-            c_ids = build_prefix_ids(turns)
+        ctx = item.get("context", "")
+        if ctx:
+            c_ids = build_prefix_ids([ctx])
             c_kv, _ = encode_kv_cassette(c_ids)
         else:
             c_kv = None
         pred, _, _ = generate_from_cassette(c_kv, item["query"], max_new=args.max_new)
-        if cat in ("empty", "unrelated"):
+        if item.get("abstain", cat in ("empty", "unrelated")):
             cls = classify_abstain_response(pred, [])
             ok = cls == "abstained"
         else:
