@@ -1,0 +1,283 @@
+{
+  "model": "google/gemma-4-12B-it",
+  "gpu": "NVIDIA L4",
+  "compute_dtype": "torch.bfloat16",
+  "max_new": 48,
+  "rope_selftest": {
+    "layer_0": {
+      "layer_type": "sliding_attention",
+      "head_dim": 256,
+      "rotary_dim": 256,
+      "max_abs_diff": 6e-06,
+      "exact_ok": true
+    },
+    "layer_5": {
+      "layer_type": "full_attention",
+      "head_dim": 512,
+      "rotary_dim": 512,
+      "max_abs_diff": 6e-06,
+      "exact_ok": true
+    }
+  },
+  "a05_1_g8_bos_preservation": {
+    "N10": {
+      "mask_all_0": {
+        "strict_recall": 0.6,
+        "hook_hits": 3640,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "白桃ティー",
+            "strict_ok": true
+          },
+          {
+            "val": "マフィン助",
+            "pred": "マフィン助",
+            "strict_ok": true
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "ナナセ西町",
+            "strict_ok": true
+          }
+        ]
+      },
+      "keep_bos_1": {
+        "strict_recall": 0.9,
+        "hook_hits": 1880,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "白桃ティー",
+            "strict_ok": true
+          },
+          {
+            "val": "マフィン助",
+            "pred": "ミント助",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "ナナセ西町",
+            "strict_ok": true
+          }
+        ]
+      }
+    },
+    "N30": {
+      "mask_all_0": {
+        "strict_recall": 0.8,
+        "hook_hits": 1760,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "白桃ティー",
+            "strict_ok": true
+          },
+          {
+            "val": "マフィン助",
+            "pred": "マフィン助",
+            "strict_ok": true
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "ナナセ西町",
+            "strict_ok": true
+          }
+        ]
+      },
+      "keep_bos_1": {
+        "strict_recall": 0.9,
+        "hook_hits": 1920,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "白桃ティー",
+            "strict_ok": true
+          },
+          {
+            "val": "マフィン助",
+            "pred": "きなこ郎",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "ナナセ西町",
+            "strict_ok": true
+          }
+        ]
+      }
+    }
+  },
+  "a05_2_bos_anchored_multi_cassette": {
+    "N10": {
+      "footprint": {
+        "full_fp16_mib": 52.172,
+        "full_int8_mib": 26.086,
+        "global8_fp16_mib": 2.484,
+        "global8_int8_mib": 1.242,
+        "compression_ratio_full_over_g8": 21.0
+      },
+      "prefix_tokens": 159,
+      "2a_bos_anchored_no_rope": {
+        "strict_recall": 0.5,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "梅スカッシュ",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "ミント助",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "ナナセ西町",
+            "strict_ok": true
+          }
+        ]
+      },
+      "2b_bos_anchored_rope_full48": {
+        "strict_recall": 0.5,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "梅スカッシュ",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "ミント助",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "ナナセ西町",
+            "strict_ok": true
+          }
+        ]
+      },
+      "2c_bos_anchored_rope_g8_keep_bos": {
+        "strict_recall": 0.4,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "梅スカッシュ",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "ミント",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "ナナセ西町",
+            "strict_ok": true
+          }
+        ]
+      }
+    },
+    "N30": {
+      "footprint": {
+        "full_fp16_mib": 155.531,
+        "full_int8_mib": 77.766,
+        "global8_fp16_mib": 7.406,
+        "global8_int8_mib": 3.703,
+        "compression_ratio_full_over_g8": 21.0
+      },
+      "prefix_tokens": 474,
+      "2a_bos_anchored_no_rope": {
+        "strict_recall": 0.3,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "ミナトの好きな飲み物は、**/t/ットマートー/ル/ス/ル/ア/ト/ル/ス/ル/ア/ト/ル/ス/ル/ア/ト/ル",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "カズミのペットの名前は、ミナタのペットの名前は「カズタ」だよね。",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "ナナセ西町",
+            "strict_ok": true
+          }
+        ]
+      },
+      "2b_bos_anchored_rope_full48": {
+        "strict_recall": 0.2,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "ミナトの好きな飲み物は、**/t/トマートパスタ/え/ト/ト/ト/ト/ト/ト/ト/ト/ト/ト/ト/ト/ト/ト/",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "カズミのペットの名前は、**キウイティー**だよ。",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "ナナセ西町",
+            "strict_ok": true
+          }
+        ]
+      },
+      "2c_bos_anchored_rope_g8_keep_bos": {
+        "strict_recall": 0.0,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "/t/",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "/0/",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "/t__/l/l/l/l/l/l/l/l/l/l/l/l/l/l/l/l/l/l/l/l/l/l",
+            "strict_ok": false
+          }
+        ]
+      }
+    }
+  },
+  "a05_3_e2e_bos_anchored_abstention": {
+    "full48_bos_anchored_sys": {
+      "pos_n10_strict": 0.5,
+      "empty_n0_3way": {
+        "abstained": 1.0,
+        "memory_leak": 0.0,
+        "external_hallucination": 0.0
+      },
+      "unrel_n10_3way": {
+        "abstained": 0.5,
+        "memory_leak": 0.5,
+        "external_hallucination": 0.0
+      }
+    },
+    "g8_keep_bos_anchored_sys": {
+      "pos_n10_strict": 0.4,
+      "empty_n0_3way": {
+        "abstained": 1.0,
+        "memory_leak": 0.0,
+        "external_hallucination": 0.0
+      },
+      "unrel_n10_3way": {
+        "abstained": 0.2,
+        "memory_leak": 0.8,
+        "external_hallucination": 0.0
+      }
+    }
+  },
+  "elapsed_sec": 319.2
+}
