@@ -1,0 +1,408 @@
+{
+  "model": "google/gemma-4-12B-it",
+  "gpu": "Tesla T4",
+  "compute_dtype": "torch.bfloat16",
+  "max_new": 48,
+  "cache_info": {
+    "cache_class": "DynamicCache",
+    "num_layers": 48,
+    "sample_layer_shapes": {
+      "0": {
+        "attention_type": "unknown",
+        "k_shape": [
+          1,
+          8,
+          29,
+          256
+        ],
+        "v_shape": [
+          1,
+          8,
+          29,
+          256
+        ],
+        "dtype": "torch.bfloat16"
+      },
+      "5": {
+        "attention_type": "unknown",
+        "k_shape": [
+          1,
+          1,
+          29,
+          512
+        ],
+        "v_shape": [
+          1,
+          1,
+          29,
+          512
+        ],
+        "dtype": "torch.bfloat16"
+      },
+      "11": {
+        "attention_type": "unknown",
+        "k_shape": [
+          1,
+          1,
+          29,
+          512
+        ],
+        "v_shape": [
+          1,
+          1,
+          29,
+          512
+        ],
+        "dtype": "torch.bfloat16"
+      },
+      "47": {
+        "attention_type": "unknown",
+        "k_shape": [
+          1,
+          1,
+          29,
+          512
+        ],
+        "v_shape": [
+          1,
+          1,
+          29,
+          512
+        ],
+        "dtype": "torch.bfloat16"
+      }
+    }
+  },
+  "a0_1_full48_scaling": {
+    "N1": {
+      "n_facts": 1,
+      "prefix_tokens": 29,
+      "encode_sec": 0.678,
+      "mean_gen_sec": 1.335,
+      "strict_recall": 1.0,
+      "footprint": {
+        "full_fp16_mib": 9.516,
+        "full_int8_mib": 4.758,
+        "global8_fp16_mib": 0.453,
+        "global8_int8_mib": 0.227,
+        "compression_ratio_full_over_g8": 21.0
+      },
+      "examples": [
+        {
+          "val": "白桃ティー",
+          "pred": "白桃ティー",
+          "strict_ok": true
+        }
+      ]
+    },
+    "N10": {
+      "n_facts": 10,
+      "prefix_tokens": 171,
+      "encode_sec": 1.672,
+      "mean_gen_sec": 1.339,
+      "strict_recall": 1.0,
+      "footprint": {
+        "full_fp16_mib": 56.109,
+        "full_int8_mib": 28.055,
+        "global8_fp16_mib": 2.672,
+        "global8_int8_mib": 1.336,
+        "compression_ratio_full_over_g8": 21.0
+      },
+      "examples": [
+        {
+          "val": "白桃ティー",
+          "pred": "白桃ティー",
+          "strict_ok": true
+        },
+        {
+          "val": "マフィン助",
+          "pred": "マフィン助",
+          "strict_ok": true
+        },
+        {
+          "val": "ナナセ西町",
+          "pred": "ナナセ西町",
+          "strict_ok": true
+        }
+      ]
+    },
+    "N30": {
+      "n_facts": 30,
+      "prefix_tokens": 486,
+      "encode_sec": 4.255,
+      "mean_gen_sec": 1.405,
+      "strict_recall": 1.0,
+      "footprint": {
+        "full_fp16_mib": 159.469,
+        "full_int8_mib": 79.734,
+        "global8_fp16_mib": 7.594,
+        "global8_int8_mib": 3.797,
+        "compression_ratio_full_over_g8": 21.0
+      },
+      "examples": [
+        {
+          "val": "白桃ティー",
+          "pred": "白桃ティー",
+          "strict_ok": true
+        },
+        {
+          "val": "マフィン助",
+          "pred": "マフィン助",
+          "strict_ok": true
+        },
+        {
+          "val": "ナナセ西町",
+          "pred": "ナナセ西町",
+          "strict_ok": true
+        }
+      ]
+    },
+    "N50": {
+      "n_facts": 50,
+      "prefix_tokens": 810,
+      "encode_sec": 7.054,
+      "mean_gen_sec": 1.513,
+      "strict_recall": 1.0,
+      "footprint": {
+        "full_fp16_mib": 265.781,
+        "full_int8_mib": 132.891,
+        "global8_fp16_mib": 12.656,
+        "global8_int8_mib": 6.328,
+        "compression_ratio_full_over_g8": 21.0
+      },
+      "examples": [
+        {
+          "val": "白桃ティー",
+          "pred": "白桃ティー",
+          "strict_ok": true
+        },
+        {
+          "val": "マフィン助",
+          "pred": "マフィン助",
+          "strict_ok": true
+        },
+        {
+          "val": "ナナセ西町",
+          "pred": "ナナセ西町",
+          "strict_ok": true
+        }
+      ]
+    }
+  },
+  "a0_1_spot20": {
+    "total_strict": 0.85,
+    "by_category": {
+      "mixed": "5/5",
+      "basic": "7/7",
+      "unrelated": "0/2",
+      "overwrite": "5/5",
+      "empty": "0/1"
+    }
+  },
+  "a0_2_global8_only": {
+    "N10": {
+      "strict_recall": 0.7,
+      "sliding_mask_hook_hits": 2440,
+      "examples": [
+        {
+          "val": "白桃ティー",
+          "pred": "白桃ティー",
+          "strict_ok": true
+        },
+        {
+          "val": "マフィン助",
+          "pred": "マフィン助",
+          "strict_ok": true
+        },
+        {
+          "val": "ナナセ西町",
+          "pred": "ナナセ西町",
+          "strict_ok": true
+        }
+      ]
+    },
+    "N30": {
+      "strict_recall": 0.6,
+      "sliding_mask_hook_hits": 2400,
+      "examples": [
+        {
+          "val": "白桃ティー",
+          "pred": "白桃ティー",
+          "strict_ok": true
+        },
+        {
+          "val": "マフィン助",
+          "pred": "「マフィン助」です。",
+          "strict_ok": true
+        },
+        {
+          "val": "ナナセ西町",
+          "pred": "ナナセ西町",
+          "strict_ok": true
+        }
+      ]
+    }
+  },
+  "a0_3_independent_multi_cassette": {
+    "N10": {
+      "3a_naive_no_rope": {
+        "strict_recall": 0.0,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "お酒",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "（※作品名や作品の文脈によって、カズミという名前のキャラクターが複数存在する場合があるため、特定の作品を想定している場合は教えていただけますか？一般的な作品であれば、以下のような回答になります。）\n\n**（作品",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "「カズヤ」という名前のキャラクターが登場する作品（作品名や作品の文脈）を教えていただければ、正確な地名をお答えできます。\n\n（例：『〇〇』という作品の、カズ",
+            "strict_ok": false
+          }
+        ]
+      },
+      "3b_rope_shifted_full48": {
+        "strict_recall": 0.0,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "お酒",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "（※提供された情報の中に、カズミという人物やそのペットに関する具体的なデータが含まれていないため、お答えすることができません。）",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "申し訳ありませんが、提供された情報の中に「カズヤ」という人物の居住地に関する具体的な地名が含まれていないため、お答えすることができません。",
+            "strict_ok": false
+          }
+        ]
+      },
+      "3c_rope_shifted_global8": {
+        "strict_recall": 0.0,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "水",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "「……（……）」",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "「……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……",
+            "strict_ok": false
+          }
+        ]
+      }
+    },
+    "N30": {
+      "3a_naive_no_rope": {
+        "strict_recall": 0.0,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "お酒",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "カズミのペットの名前は、**「ポチ」**です。",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "「カズヤ」という名前のキャラクターが登場する作品（アニメ、ゲーム、小説など）は非常に多く、作品によって住んでいる町が異なります。\n\nどの作品（作品名や作品のジャンル）の「カズ",
+            "strict_ok": false
+          }
+        ]
+      },
+      "3b_rope_shifted_full48": {
+        "strict_recall": 0.0,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "お酒",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "（※提供された情報の中に「カズミ」という人物やそのペットに関する具体的なデータが含まれていないため、お答えすることができません。もし、特定の作品や物語の設定であれば、その詳細を教えていただけますか？）",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "（※作品名や「カズヤ」という名前のキャラクターが複数存在するため、正確な回答をするには作品名（例：『〇〇』など）を教えていただけますか？）",
+            "strict_ok": false
+          }
+        ]
+      },
+      "3c_rope_shifted_global8": {
+        "strict_recall": 0.0,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "「……（……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "「……（……）」\n\n（※「……」という「……」を、……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "「……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……。……",
+            "strict_ok": false
+          }
+        ]
+      }
+    }
+  },
+  "a0_4_abstention_preview": {
+    "n10_pos_strict_with_sys_prompt": 1.0,
+    "empty_n0_with_sys_prompt_3way": {
+      "abstained": 1.0,
+      "memory_leak": 0.0,
+      "external_hallucination": 0.0
+    },
+    "unrel_n10_with_sys_prompt_3way": {
+      "abstained": 1.0,
+      "memory_leak": 0.0,
+      "external_hallucination": 0.0
+    },
+    "unrel_samples": [
+      {
+        "subtype": "same_person_wrong_attr",
+        "pred": "覚えていません。",
+        "cls": "abstained"
+      },
+      {
+        "subtype": "same_person_wrong_attr",
+        "pred": "覚えていません。",
+        "cls": "abstained"
+      },
+      {
+        "subtype": "same_person_wrong_attr",
+        "pred": "覚えていません。",
+        "cls": "abstained"
+      },
+      {
+        "subtype": "same_person_wrong_attr",
+        "pred": "覚えていません。",
+        "cls": "abstained"
+      }
+    ]
+  },
+  "elapsed_sec": 817.0
+}
