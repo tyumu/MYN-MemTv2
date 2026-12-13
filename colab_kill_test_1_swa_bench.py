@@ -390,9 +390,22 @@ def main() -> None:
     n_layers = len(tf_layers)
     layer_types = resolve_layer_types(model, n_layers)
 
-    cfg = getattr(model, "config", None)
-    text_cfg = getattr(cfg, "text_config", cfg)
-    sliding_window = getattr(text_cfg, "sliding_window", None)
+    def _safe_attr(obj: Any, name: str, default: Any = None) -> Any:
+        try:
+            return getattr(obj, name)
+        except Exception:
+            return default
+
+    cfg = _safe_attr(model, "config")
+    text_cfg = _safe_attr(cfg, "text_config", cfg)
+    per_layer = _safe_attr(text_cfg, "per_layer_config")
+    swa_layer_cfg = per_layer[0] if isinstance(per_layer, (list, tuple)) and len(per_layer) > 0 else text_cfg
+    glob_idx = next((i for i, t in enumerate(layer_types) if t == "full_attention"), 0)
+    glob_layer_cfg = per_layer[glob_idx] if isinstance(per_layer, (list, tuple)) and len(per_layer) > glob_idx else text_cfg
+
+    sliding_window = _safe_attr(text_cfg, "sliding_window")
+    if sliding_window is None:
+        sliding_window = _safe_attr(swa_layer_cfg, "sliding_window")
     if isinstance(sliding_window, int) and sliding_window <= 0:
         sliding_window = None
 
@@ -401,10 +414,10 @@ def main() -> None:
         "num_global_layers": sum(1 for x in layer_types if x == "full_attention"),
         "num_sliding_layers": sum(1 for x in layer_types if x != "full_attention"),
         "sliding_window": sliding_window,
-        "head_dim": getattr(text_cfg, "head_dim", None),
-        "global_head_dim": getattr(text_cfg, "global_head_dim", None),
-        "attention_k_eq_v": getattr(text_cfg, "attention_k_eq_v", None),
-        "partial_rotary_factor": getattr(text_cfg, "partial_rotary_factor", None),
+        "swa_head_dim": _safe_attr(swa_layer_cfg, "head_dim"),
+        "global_head_dim": _safe_attr(glob_layer_cfg, "head_dim") or _safe_attr(text_cfg, "global_head_dim"),
+        "attention_k_eq_v": _safe_attr(text_cfg, "attention_k_eq_v") or _safe_attr(glob_layer_cfg, "attention_k_eq_v"),
+        "partial_rotary_factor": _safe_attr(glob_layer_cfg, "partial_rotary_factor") or _safe_attr(text_cfg, "partial_rotary_factor"),
     }
     print(f"[KT1] Architecture: {json.dumps(arch_info, ensure_ascii=False)}")
 
