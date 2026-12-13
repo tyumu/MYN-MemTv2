@@ -61,7 +61,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out-json", type=str, default="/content/memt_v2_3_step1_result.json")
     p.add_argument("--out-weights", type=str, default="/content/memt_v2_3_step1_gemma4_best.pt")
     p.add_argument("--seed", type=int, default=20261213)
-    return p.parse_args()
+    return p.parse_known_args()[0]
 
 
 def load_jsonl(path: str) -> list[dict]:
