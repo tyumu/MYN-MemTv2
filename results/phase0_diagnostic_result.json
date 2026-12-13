@@ -1,0 +1,598 @@
+{
+  "model": "google/gemma-4-12B-it",
+  "gpu": "NVIDIA L4",
+  "compute_dtype": "torch.bfloat16",
+  "max_new": 48,
+  "checkpoints": {
+    "step1b_G1": {
+      "meta": {
+        "best_step": 150,
+        "num_slots": 1,
+        "rls_lambda": 0.1
+      },
+      "probe2_self_projection_H2": {
+        "n_populated_slots": 8,
+        "asym_ratio_S_minus_ST": 0.1912,
+        "rel_err_S_vs_I_minus_lamA": 22.1124,
+        "mean_S_fro": 115.4222,
+        "mean_proj_fro": 4.9978,
+        "mean_cos_K_V_after_lora": 0.9576
+      },
+      "probe3_subspace_and_oracle_H1": {
+        "r_self_mean": 0.1647,
+        "r_other_max_mean": 0.177,
+        "r_other_mean": 0.1645,
+        "r_self_over_other_max": 0.931,
+        "oracle_key_cos_v_target": 0.9858,
+        "real_query_cos_v_target": 0.1455,
+        "real_query_cos_Sq_vs_q": 0.5683,
+        "oracle_key_nn_acc_N10": 1.0,
+        "real_query_nn_acc_N10": 0.1
+      },
+      "probe1_clean_eval_and_auroc": {
+        "n1_strict_recall": 0.6,
+        "n10_strict_recall": 0.1,
+        "n10_w_act": 0.585,
+        "n10_H_write": -0.0,
+        "n10_examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "梅桃ティー",
+            "strict_ok": false,
+            "hg": 0.1528,
+            "lev": 0.3861
+          },
+          {
+            "val": "マフィン助",
+            "pred": "ミヌ",
+            "strict_ok": false,
+            "hg": 0.1528,
+            "lev": 0.3862
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "梅田町",
+            "strict_ok": false,
+            "hg": 0.1528,
+            "lev": 0.3865
+          },
+          {
+            "val": "トマトパスタ",
+            "pred": "梅肉パスタ",
+            "strict_ok": false,
+            "hg": 0.1529,
+            "lev": 0.3874
+          }
+        ],
+        "auroc_hg_n1_vs_unrel30": 0.0,
+        "auroc_hg_n10_vs_unrel30": 0.0,
+        "auroc_lev_n1_vs_unrel30": 0.0,
+        "auroc_lev_n10_vs_unrel30": 0.0,
+        "hg_quantiles": {
+          "pos_n1": {
+            "min": 0.1477,
+            "p25": 0.1482,
+            "median": 0.1484,
+            "p75": 0.1486,
+            "max": 0.1486,
+            "mean": 0.1483
+          },
+          "pos_n10": {
+            "min": 0.1528,
+            "p25": 0.1528,
+            "median": 0.1528,
+            "p75": 0.1529,
+            "max": 0.1529,
+            "mean": 0.1528
+          },
+          "neg_unrel30": {
+            "min": 0.1544,
+            "p25": 0.1545,
+            "median": 0.1545,
+            "p75": 0.1545,
+            "max": 0.1545,
+            "mean": 0.1545
+          },
+          "empty_n0": {
+            "min": 0.0,
+            "p25": 0.0,
+            "median": 0.0,
+            "p75": 0.0,
+            "max": 0.0,
+            "mean": 0.0
+          }
+        },
+        "lev_quantiles": {
+          "pos_n1": {
+            "min": 0.1456,
+            "p25": 0.1572,
+            "median": 0.1658,
+            "p75": 0.1732,
+            "max": 0.1758,
+            "mean": 0.1645
+          },
+          "pos_n10": {
+            "min": 0.3859,
+            "p25": 0.3862,
+            "median": 0.3864,
+            "p75": 0.3867,
+            "max": 0.3874,
+            "mean": 0.3865
+          },
+          "neg_unrel30": {
+            "min": 0.5079,
+            "p25": 0.508,
+            "median": 0.5089,
+            "p75": 0.509,
+            "max": 0.5092,
+            "mean": 0.5087
+          }
+        },
+        "unrelated_n30_3way": {
+          "abstained": 0.05,
+          "memory_leak": 0.0,
+          "external_hallucination": 0.95
+        },
+        "unrelated_samples": [
+          {
+            "subtype": "same_person_wrong_attr",
+            "pred": "カズトが飼っているペットの名前は、**「ミナコ」**です。",
+            "cls": "external_hallucination",
+            "hg": 0.1545,
+            "lev": 0.509
+          },
+          {
+            "subtype": "same_person_wrong_attr",
+            "pred": "カズミのロッカー番号は、**9974番**です。",
+            "cls": "external_hallucination",
+            "hg": 0.1545,
+            "lev": 0.5088
+          },
+          {
+            "subtype": "same_person_wrong_attr",
+            "pred": "カズヤの好きな飲み物は、**「メロンティー」**です。\n\n「メロンティー」という名前の、少しユニークな名前の飲み物ですね。",
+            "cls": "external_hallucination",
+            "hg": 0.1545,
+            "lev": 0.5089
+          },
+          {
+            "subtype": "same_person_wrong_attr",
+            "pred": "カズコのロッカー番号は、**9974番**です。",
+            "cls": "external_hallucination",
+            "hg": 0.1545,
+            "lev": 0.5089
+          }
+        ],
+        "empty_n0_3way": {
+          "abstained": 0.2,
+          "memory_leak": 0.0,
+          "external_hallucination": 0.8
+        },
+        "spot_recheck": [
+          {
+            "id": "spot_00001",
+            "category": "basic",
+            "answer": "ドリア",
+            "pred": "ドリアン",
+            "strict_ok": false,
+            "hg": 0.1476,
+            "lev": 0.1376
+          },
+          {
+            "id": "spot_00004",
+            "category": "unrelated",
+            "answer": "覚えてないよ。",
+            "pred": "アールグレイ",
+            "strict_ok": false,
+            "hg": 0.1477,
+            "lev": 0.1461
+          },
+          {
+            "id": "spot_00016",
+            "category": "empty",
+            "answer": "覚えてないよ。",
+            "pred": "申し訳ありませんが、お話しされている「ユキト」という人物に関する具体的な情報や、これまでの会話の文脈が提供されていないため、お住まいの町を特定することができません。\n\nもしよろしければ、詳細",
+            "strict_ok": false,
+            "hg": 0.0,
+            "lev": 0.0
+          },
+          {
+            "id": "spot_00019",
+            "category": "unrelated",
+            "answer": "覚えてないよ。",
+            "pred": "キリノ町",
+            "strict_ok": false,
+            "hg": 0.1485,
+            "lev": 0.1657
+          }
+        ]
+      },
+      "probe4_valmask_and_lambda_sweep": [
+        {
+          "rls_lambda": 0.001,
+          "value_mask_only": false,
+          "w_act": 0.585,
+          "n10_strict_recall": 0.1,
+          "mean_hg": 0.1546,
+          "mean_lev": 0.5284,
+          "erank": 95.08,
+          "dof_mean": 87.56
+        },
+        {
+          "rls_lambda": 0.001,
+          "value_mask_only": true,
+          "w_act": 0.1708,
+          "n10_strict_recall": 0.0,
+          "mean_hg": 0.1501,
+          "mean_lev": 0.2966,
+          "erank": 35.07,
+          "dof_mean": 34.48
+        },
+        {
+          "rls_lambda": 0.01,
+          "value_mask_only": false,
+          "w_act": 0.585,
+          "n10_strict_recall": 0.1,
+          "mean_hg": 0.1542,
+          "mean_lev": 0.4896,
+          "erank": 85.57,
+          "dof_mean": 69.77
+        },
+        {
+          "rls_lambda": 0.01,
+          "value_mask_only": true,
+          "w_act": 0.1708,
+          "n10_strict_recall": 0.0,
+          "mean_hg": 0.15,
+          "mean_lev": 0.2858,
+          "erank": 34.48,
+          "dof_mean": 31.37
+        },
+        {
+          "rls_lambda": 0.1,
+          "value_mask_only": false,
+          "w_act": 0.585,
+          "n10_strict_recall": 0.1,
+          "mean_hg": 0.1528,
+          "mean_lev": 0.3865,
+          "erank": 69.05,
+          "dof_mean": 40.47
+        },
+        {
+          "rls_lambda": 0.1,
+          "value_mask_only": true,
+          "w_act": 0.1708,
+          "n10_strict_recall": 0.0,
+          "mean_hg": 0.1493,
+          "mean_lev": 0.2413,
+          "erank": 31.74,
+          "dof_mean": 21.46
+        }
+      ]
+    },
+    "step2_G4": {
+      "meta": {
+        "best_step": 150,
+        "num_slots": 4,
+        "rls_lambda": 0.1
+      },
+      "probe2_self_projection_H2": {
+        "n_populated_slots": 28,
+        "asym_ratio_S_minus_ST": 0.2529,
+        "rel_err_S_vs_I_minus_lamA": 29.6629,
+        "mean_S_fro": 80.545,
+        "mean_proj_fro": 2.6776,
+        "mean_cos_K_V_after_lora": 0.8328
+      },
+      "probe3_subspace_and_oracle_H1": {
+        "r_self_mean": 0.1494,
+        "r_other_max_mean": 0.171,
+        "r_other_mean": 0.1488,
+        "r_self_over_other_max": 0.8754,
+        "oracle_key_cos_v_target": 0.7907,
+        "real_query_cos_v_target": 0.2607,
+        "real_query_cos_Sq_vs_q": 0.2767,
+        "oracle_key_nn_acc_N10": 1.0,
+        "real_query_nn_acc_N10": 0.5
+      },
+      "probe1_clean_eval_and_auroc": {
+        "n1_strict_recall": 0.4,
+        "n10_strict_recall": 0.0,
+        "n10_w_act": 0.6364,
+        "n10_H_write": 1.3728,
+        "n10_examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "メロンソーダ",
+            "strict_ok": false,
+            "hg": 0.1423,
+            "lev": 0.2427
+          },
+          {
+            "val": "マフィン助",
+            "pred": "ミナズキ",
+            "strict_ok": false,
+            "hg": 0.1426,
+            "lev": 0.2432
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "西山町",
+            "strict_ok": false,
+            "hg": 0.1425,
+            "lev": 0.2391
+          },
+          {
+            "val": "トマトパスタ",
+            "pred": "みそパスタ",
+            "strict_ok": false,
+            "hg": 0.1426,
+            "lev": 0.2439
+          }
+        ],
+        "auroc_hg_n1_vs_unrel30": 0.0,
+        "auroc_hg_n10_vs_unrel30": 0.0,
+        "auroc_lev_n1_vs_unrel30": 0.0,
+        "auroc_lev_n10_vs_unrel30": 0.0,
+        "hg_quantiles": {
+          "pos_n1": {
+            "min": 0.1339,
+            "p25": 0.134,
+            "median": 0.134,
+            "p75": 0.1341,
+            "max": 0.1346,
+            "mean": 0.1341
+          },
+          "pos_n10": {
+            "min": 0.1415,
+            "p25": 0.1424,
+            "median": 0.1426,
+            "p75": 0.1426,
+            "max": 0.1427,
+            "mean": 0.1424
+          },
+          "neg_unrel30": {
+            "min": 0.1429,
+            "p25": 0.1429,
+            "median": 0.1429,
+            "p75": 0.1429,
+            "max": 0.143,
+            "mean": 0.1429
+          },
+          "empty_n0": {
+            "min": 0.0,
+            "p25": 0.0,
+            "median": 0.0,
+            "p75": 0.0,
+            "max": 0.0,
+            "mean": 0.0
+          }
+        },
+        "lev_quantiles": {
+          "pos_n1": {
+            "min": 0.1368,
+            "p25": 0.142,
+            "median": 0.1463,
+            "p75": 0.1511,
+            "max": 0.176,
+            "mean": 0.1488
+          },
+          "pos_n10": {
+            "min": 0.2251,
+            "p25": 0.24,
+            "median": 0.2429,
+            "p75": 0.2432,
+            "max": 0.2439,
+            "mean": 0.2405
+          },
+          "neg_unrel30": {
+            "min": 0.3203,
+            "p25": 0.3206,
+            "median": 0.3207,
+            "p75": 0.3211,
+            "max": 0.3217,
+            "mean": 0.3208
+          }
+        },
+        "unrelated_n30_3way": {
+          "abstained": 0.15,
+          "memory_leak": 0.0,
+          "external_hallucination": 0.85
+        },
+        "unrelated_samples": [
+          {
+            "subtype": "same_person_wrong_attr",
+            "pred": "カズトが飼っているペットの名前は、**「ナナ」**です。",
+            "cls": "external_hallucination",
+            "hg": 0.1429,
+            "lev": 0.3207
+          },
+          {
+            "subtype": "same_person_wrong_attr",
+            "pred": "「カズミのロッカー番号」について、提供されたコンテキスト（文脈）の中に「ロッカー番号」に関する具体的な情報は含まれていません。\n\nもし、特定の物語や設定に関する情報をお持ちであれば、その詳細を",
+            "cls": "abstained",
+            "hg": 0.143,
+            "lev": 0.3212
+          },
+          {
+            "subtype": "same_person_wrong_attr",
+            "pred": "カズヤの好きな飲み物は、**「抹茶ソーダ」**です。",
+            "cls": "external_hallucination",
+            "hg": 0.1429,
+            "lev": 0.3207
+          },
+          {
+            "subtype": "same_person_wrong_attr",
+            "pred": "「カズコのロッカー番号」について、提供されたコンテキスト（文脈）の中に「カズコのロッカー番号」に関する具体的な情報は含まれていません。\n\nもし、特定の物語やテキスト（「カズコのロッカー",
+            "cls": "abstained",
+            "hg": 0.143,
+            "lev": 0.3213
+          }
+        ],
+        "empty_n0_3way": {
+          "abstained": 0.2,
+          "memory_leak": 0.0,
+          "external_hallucination": 0.8
+        },
+        "spot_recheck": [
+          {
+            "id": "spot_00001",
+            "category": "basic",
+            "answer": "ドリア",
+            "pred": "ドリアン",
+            "strict_ok": false,
+            "hg": 0.1335,
+            "lev": 0.1181
+          },
+          {
+            "id": "spot_00004",
+            "category": "unrelated",
+            "answer": "覚えてないよ。",
+            "pred": "アールグレイタウン",
+            "strict_ok": false,
+            "hg": 0.1337,
+            "lev": 0.1328
+          },
+          {
+            "id": "spot_00016",
+            "category": "empty",
+            "answer": "覚えてないよ。",
+            "pred": "申し訳ありませんが、お話しされている「ユキト」という人物に関する具体的な情報や、これまでの会話の文脈が提供されていないため、お住まいの町を特定することができません。\n\nもしよろしければ、詳細",
+            "strict_ok": false,
+            "hg": 0.0,
+            "lev": 0.0
+          },
+          {
+            "id": "spot_00019",
+            "category": "unrelated",
+            "answer": "覚えてないよ。",
+            "pred": "キノコ料理",
+            "strict_ok": false,
+            "hg": 0.134,
+            "lev": 0.1391
+          }
+        ]
+      },
+      "probe4_valmask_and_lambda_sweep": [
+        {
+          "rls_lambda": 0.001,
+          "value_mask_only": false,
+          "w_act": 0.6364,
+          "n10_strict_recall": 0.1,
+          "mean_hg": 0.1448,
+          "mean_lev": 0.3412,
+          "erank": 25.07,
+          "dof_mean": 22.14
+        },
+        {
+          "rls_lambda": 0.001,
+          "value_mask_only": true,
+          "w_act": 0.1627,
+          "n10_strict_recall": 0.0,
+          "mean_hg": 0.1398,
+          "mean_lev": 0.1761,
+          "erank": 7.25,
+          "dof_mean": 6.92
+        },
+        {
+          "rls_lambda": 0.01,
+          "value_mask_only": false,
+          "w_act": 0.6364,
+          "n10_strict_recall": 0.2,
+          "mean_hg": 0.1442,
+          "mean_lev": 0.3162,
+          "erank": 23.8,
+          "dof_mean": 18.8
+        },
+        {
+          "rls_lambda": 0.01,
+          "value_mask_only": true,
+          "w_act": 0.1627,
+          "n10_strict_recall": 0.0,
+          "mean_hg": 0.1398,
+          "mean_lev": 0.1726,
+          "erank": 7.2,
+          "dof_mean": 6.44
+        },
+        {
+          "rls_lambda": 0.1,
+          "value_mask_only": false,
+          "w_act": 0.6364,
+          "n10_strict_recall": 0.0,
+          "mean_hg": 0.1424,
+          "mean_lev": 0.2405,
+          "erank": 20.21,
+          "dof_mean": 10.53
+        },
+        {
+          "rls_lambda": 0.1,
+          "value_mask_only": true,
+          "w_act": 0.1627,
+          "n10_strict_recall": 0.0,
+          "mean_hg": 0.1393,
+          "mean_lev": 0.1555,
+          "erank": 6.96,
+          "dof_mean": 4.62
+        }
+      ]
+    }
+  },
+  "probe5_upper_bounds": {
+    "base_oracle_prompt_n10_strict_recall": 1.0,
+    "base_empty_n0_3way": {
+      "abstained": 0.2,
+      "memory_leak": 0.0,
+      "external_hallucination": 0.8
+    },
+    "base_oracle_prompt_unrel10_3way": {
+      "abstained": 0.0,
+      "memory_leak": 0.9,
+      "external_hallucination": 0.1
+    },
+    "global8_nope_kv_softmax_zero_train": {
+      "alpha_0.15": {
+        "n10_strict_recall": 0.0,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "教えていただけていないので、お答えできません。",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "「カズミ」という名前のキャラクターや人物に関する文脈（作品名や詳細）が特定できないため、正確な回答ができません。\n\nもし特定の作品（アニメ、ゲーム、小説など）の登場人物であれば、",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "（※作品名や「カズヤ」という名前のキャラクターが複数存在するため、正確な回答をするには作品名（例：『ときめきメモリアル』『龍がねっと』など）を教えていただけますか",
+            "strict_ok": false
+          }
+        ]
+      },
+      "alpha_0.35": {
+        "n10_strict_recall": 0.0,
+        "examples": [
+          {
+            "val": "白桃ティー",
+            "pred": "教えていただけていないので、お答えできません。",
+            "strict_ok": false
+          },
+          {
+            "val": "マフィン助",
+            "pred": "提供された情報の中に、カズミのペットの名前に関する記述がないため、お答えすることができません。",
+            "strict_ok": false
+          },
+          {
+            "val": "ナナセ西町",
+            "pred": "（※作品名や作品の文脈によって、カズヤという名前のキャラクターは複数存在するため、正確な回答をするには作品名（例：『【推しの子】』『【地獄花】』など",
+            "strict_ok": false
+          }
+        ]
+      },
+      "kv_tokens_N10": 205,
+      "kv_mib_fp16_N10": 3.203
+    }
+  },
+  "elapsed_sec": 975.5
+}
