@@ -85,11 +85,33 @@ def test_step0_stability_and_sparse_zero_write():
     assert float(info0["lam_eff"].detach().abs().max()) == 0.0
     assert float(info0["hit_gamma"].detach().abs().max()) == 0.0
 
-    # At Step 0, write_bias_init=-4.0 -> w_soft ~ 0.009 < 0.05 -> w_sparse == 0 strictly
+    # With Step 1b default init (write_bias_init=-2.0, beta_bias_init=1.0), w_soft ~ 0.087 >= 0.05
+    # so Step 1 immediately activates memory writes and DoF > pop_dof_thr
     state1, aux = blk.commit(state0, h, k_nope, v_nat)
-    assert float(aux["w_sparse"].abs().max()) == 0.0
-    assert torch.allclose(state1.S, state0.S, atol=1e-6)
-    assert float(state1.dof.abs().max()) < 1e-4
+    assert float(aux["w_sparse"].detach().min()) > 0.05
+    assert float(state1.dof.detach().min()) > cfg.pop_dof_thr
+
+    # Explicit write_bias_init=-4.0 strictly zeros w_sparse == 0
+    cfg_sparse0 = MemTv23Config(
+        hidden_size=64,
+        num_q_heads=4,
+        num_kv_heads=1,
+        head_dim=32,
+        num_slots=1,
+        q_rank=8,
+        k_rank=8,
+        v_rank=4,
+        write_bias_init=-4.0,
+        beta_bias_init=0.0,
+        chunk_size=16,
+        target_layers=(5, 11),
+    )
+    blk_s0 = MemTv23RLSMoHBlock(cfg_sparse0)
+    blk_s0.eval()
+    st_s0 = blk_s0.init_state(bsz, h.device)
+    st_s1, aux_s0 = blk_s0.commit(st_s0, h, k_nope, v_nat)
+    assert float(aux_s0["w_sparse"].detach().abs().max()) == 0.0
+    assert torch.allclose(st_s1.S, st_s0.S, atol=1e-6)
 
 
 def test_block_woodbury_matches_sequential_sherman_morrison():
@@ -196,7 +218,20 @@ def test_anisotropic_cone_rls_beats_pure_delta_rule(n_facts: int):
 def test_ste_dead_gate_fix_nonzero_finite_grad_at_step0():
     """Verify proj_eta receives finite non-zero gradients at Step 0 even when w_sparse == 0."""
     torch.manual_seed(7)
-    cfg = _small_cfg(num_slots=1)
+    cfg = MemTv23Config(
+        hidden_size=64,
+        num_q_heads=4,
+        num_kv_heads=1,
+        head_dim=32,
+        num_slots=1,
+        q_rank=8,
+        k_rank=8,
+        v_rank=4,
+        write_bias_init=-4.0,
+        beta_bias_init=0.0,
+        chunk_size=16,
+        target_layers=(5, 11),
+    )
     blk = MemTv23RLSMoHBlock(cfg)
     blk.train()
 
@@ -357,4 +392,23 @@ def test_diagnostics_and_default_gemma4_config_budget():
 def test_asymmetric_ortho_lora_rejects_overflow():
     with pytest.raises(ValueError):
         AsymmetricOrthoLoRA(hidden_size=32, head_dim=16, num_slots=4, rank=8)
+
+
+def test_sparse_loss_does_not_crush_proj_beta():
+    """Regression guard for Step 1 Run 1: loss_sparse must only touch eta, never proj_beta."""
+    torch.manual_seed(11)
+    cfg = _small_cfg(num_slots=1)
+    blk = MemTv23RLSMoHBlock(cfg)
+    blk.train()
+    h = torch.randn(1, 8, cfg.hidden_size)
+    k_nope = torch.randn(1, 8, 1, cfg.head_dim)
+    v_nat = torch.randn(1, 8, 1, cfg.head_dim)
+    st0 = blk.init_state(1, h.device)
+    blk.commit(st0, h, k_nope, v_nat)
+    aux_l = blk.compute_aux_losses(c_bal=0.0, c_z=0.0, c_sparse=1.0)
+    aux_l["loss_aux_total"].backward()
+    assert blk.proj_eta.bias.grad is not None
+    assert float(blk.proj_eta.bias.grad.abs().sum()) > 0.0
+    assert blk.proj_beta.bias.grad is None
+    assert blk.proj_beta.weight.grad is None
 

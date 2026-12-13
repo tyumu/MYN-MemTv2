@@ -46,7 +46,7 @@ LAMBDA_GATE_ZERO = 2.5
 POS_WEIGHT = 8.0
 C_BAL = 1e-2
 C_Z = 1e-3
-C_SPARSE = 5e-3
+C_SPARSE = 0.0
 
 
 def parse_args() -> argparse.Namespace:
@@ -58,8 +58,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--fast-lr", type=float, default=1.0e-3)
     p.add_argument("--warmup", type=int, default=20)
     p.add_argument("--rls-lambda", type=float, default=0.1)
-    p.add_argument("--out-json", type=str, default="/content/memt_v2_3_step1_result.json")
-    p.add_argument("--out-weights", type=str, default="/content/memt_v2_3_step1_gemma4_best.pt")
+    p.add_argument("--c-sparse", type=float, default=C_SPARSE)
+    p.add_argument("--out-json", type=str, default="/content/memt_v2_3_step1b_result.json")
+    p.add_argument("--out-weights", type=str, default="/content/memt_v2_3_step1b_gemma4_best.pt")
     p.add_argument("--seed", type=int, default=20261213)
     return p.parse_known_args()[0]
 
@@ -263,17 +264,21 @@ def main() -> None:
         states: dict[int, MemTv23State],
         ctx_text: str,
         value_spans: list[list[int]],
-    ) -> tuple[dict[int, MemTv23State], torch.Tensor, torch.Tensor, float, list[int]]:
-        """Commit context into states; returns (new_states, wgate_loss, aux_loss, w_active_rate, slot_idxs)."""
+    ) -> tuple[dict[int, MemTv23State], torch.Tensor, torch.Tensor, dict[str, float], list[int]]:
+        """Commit context into states; returns (new_states, wgate_loss, aux_loss, gate_stats, slot_idxs)."""
         nonlocal cholesky_errors
         ctx_ids, target_mask = encode_context_with_spans(ctx_text, value_spans)
         if ctx_ids.shape[1] == 0:
             z = torch.tensor(0.0, device=dev)
-            return states, z, z, 0.0, []
+            return states, z, z, {"w_act": 0.0, "eta_max": 0.0, "beta_mean": 0.0, "w_soft_max": 0.0, "dof": 0.0}, []
         feats = extract_context_features(ctx_ids)
         w_losses: list[torch.Tensor] = []
         aux_losses: list[torch.Tensor] = []
         active_rates: list[float] = []
+        eta_maxes: list[float] = []
+        beta_means: list[float] = []
+        w_soft_maxes: list[float] = []
+        dofs: list[float] = []
         slot_idxs: list[int] = []
         pw = torch.tensor([POS_WEIGHT], device=dev)
         new_states: dict[int, MemTv23State] = {}
@@ -296,20 +301,31 @@ def main() -> None:
                     pos_weight=pw,
                 )
             )
-            aux_dict = blk.compute_aux_losses(c_bal=C_BAL, c_z=C_Z, c_sparse=C_SPARSE)
+            aux_dict = blk.compute_aux_losses(c_bal=C_BAL, c_z=C_Z, c_sparse=args.c_sparse)
             aux_losses.append(aux_dict["loss_aux_total"])
             active_rates.append(float((aux["w_sparse"].detach() > 0.0).float().mean().item()))
+            eta_maxes.append(float(aux["eta"].detach().max().item()))
+            beta_means.append(float(aux["beta"].detach().mean().item()))
+            w_soft_maxes.append(float(aux["w_soft"].detach().max().item()))
+            dofs.append(float(aux["dof"].detach().mean().item()))
             slot_idxs.append(int(aux["slot_idx"][0].item()))
 
         w_l = torch.stack(w_losses).mean()
         a_l = torch.stack(aux_losses).mean()
-        mean_act = sum(active_rates) / max(1, len(active_rates))
-        return new_states, w_l, a_l, mean_act, slot_idxs
+        n_l = max(1, len(active_rates))
+        gate_stats = {
+            "w_act": sum(active_rates) / n_l,
+            "eta_max": sum(eta_maxes) / n_l,
+            "beta_mean": sum(beta_means) / n_l,
+            "w_soft_max": sum(w_soft_maxes) / n_l,
+            "dof": sum(dofs) / n_l,
+        }
+        return new_states, w_l, a_l, gate_stats, slot_idxs
 
     def commit_episode(
         ctx_text: str,
         value_spans: list[list[int]],
-    ) -> tuple[dict[int, MemTv23State], torch.Tensor, torch.Tensor, float, list[int]]:
+    ) -> tuple[dict[int, MemTv23State], torch.Tensor, torch.Tensor, dict[str, float], list[int]]:
         return commit_into_states(memt.init_states(1, dev), ctx_text, value_spans)
 
     def run_student_recall(
@@ -571,10 +587,10 @@ def main() -> None:
             act_rates: list[float] = []
             while committed < target_n:
                 f = facts[committed]
-                states, _, _, act_r, s_idxs = commit_into_states(
+                states, _, _, g_st, s_idxs = commit_into_states(
                     states, f["context"], f["value_spans"]
                 )
-                act_rates.append(act_r)
+                act_rates.append(g_st["w_act"])
                 for s_i in s_idxs:
                     slot_counts[s_i] += 1.0
                 committed += 1
@@ -789,6 +805,10 @@ def main() -> None:
         "gz": 0.0,
         "aux": 0.0,
         "w_act": 0.0,
+        "eta_max": 0.0,
+        "beta_mean": 0.0,
+        "w_soft_max": 0.0,
+        "dof": 0.0,
         "cnt": 0,
     }
     for step in range(1, args.steps + 1):
@@ -807,7 +827,7 @@ def main() -> None:
             t_pre_o = extract_teacher_pre_o(
                 row["context"], row["query"], row["answer"], abstain=is_abs
             )
-            states, wgate_loss, aux_loss, w_act, _ = commit_episode(
+            states, wgate_loss, aux_loss, g_st, _ = commit_episode(
                 row["context"], row["value_spans"]
             )
             lm_loss, distill_loss, hit_loss, gz_loss, _, _ = run_student_recall(
@@ -837,7 +857,11 @@ def main() -> None:
             running["hit"] += float(hit_loss.detach())
             running["gz"] += float(gz_loss.detach())
             running["aux"] += float(aux_loss.detach())
-            running["w_act"] += w_act
+            running["w_act"] += g_st["w_act"]
+            running["eta_max"] += g_st["eta_max"]
+            running["beta_mean"] += g_st["beta_mean"]
+            running["w_soft_max"] += g_st["w_soft_max"]
+            running["dof"] += g_st["dof"]
             running["cnt"] += 1
 
         torch.nn.utils.clip_grad_norm_(memt.parameters(), 1.0)
@@ -849,8 +873,9 @@ def main() -> None:
                 f"[Step {step:3d}/{args.steps}] lr={opt.param_groups[0]['lr']:.2e} "
                 f"lm={running['lm']/c:.3f} dist={running['dist']/c:.3f} "
                 f"wg={running['wg']/c:.3f} hit={running['hit']/c:.3f} "
-                f"aux={running['aux']/c:.4f} w_act={running['w_act']/c*100:.1f}% "
-                f"chol_err={cholesky_errors}",
+                f"w_act={running['w_act']/c*100:.1f}% eta_max={running['eta_max']/c:.2f} "
+                f"beta={running['beta_mean']/c:.2f} w_max={running['w_soft_max']/c:.2f} "
+                f"dof={running['dof']/c:.1f} chol_err={cholesky_errors}",
                 flush=True,
             )
             running = {
@@ -861,6 +886,10 @@ def main() -> None:
                 "gz": 0.0,
                 "aux": 0.0,
                 "w_act": 0.0,
+                "eta_max": 0.0,
+                "beta_mean": 0.0,
+                "w_soft_max": 0.0,
+                "dof": 0.0,
                 "cnt": 0,
             }
 

@@ -41,7 +41,8 @@ class MemTv23Config:
     rls_lambda: float = 0.1
     rho_k: float = 1e-2
     rho_v: float = 2e-2
-    write_bias_init: float = -4.0
+    write_bias_init: float = -2.0
+    beta_bias_init: float = 1.0
     write_cut_thr: float = 0.05
     chunk_size: int = 64
     alf_gamma: float = 0.05
@@ -179,7 +180,7 @@ class MemTv23RLSMoHBlock(nn.Module):
         nn.init.zeros_(self.proj_eta.weight)
         nn.init.constant_(self.proj_eta.bias, cfg.write_bias_init)
         nn.init.zeros_(self.proj_beta.weight)
-        nn.init.constant_(self.proj_beta.bias, 0.0)
+        nn.init.constant_(self.proj_beta.bias, cfg.beta_bias_init)
 
         # 4. Write-Side Slot Router + ALF non-gradient bias buffer
         self.write_router = nn.Linear(cfg.hidden_size, cfg.num_slots, bias=False)
@@ -243,7 +244,7 @@ class MemTv23RLSMoHBlock(nn.Module):
 
     def _sparse_write_weights(
         self, hidden_states: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Per-token, per-slot sparse write strength w [B, T, G] with full STE (Dead Gate fixed)."""
         eta_logits = self.proj_eta(hidden_states).float()  # [B, T, G]
         eta = torch.sigmoid(eta_logits)
@@ -253,7 +254,7 @@ class MemTv23RLSMoHBlock(nn.Module):
         w_hard = w_soft * mask
         # Full STE: forward == w_hard (exact 0 below threshold), backward == d/d(w_soft) == 1.0
         w_sparse = w_hard + (w_soft - w_soft.detach())
-        return w_sparse, w_soft, eta_logits
+        return w_sparse, w_soft, eta_logits, eta, beta
 
     def _block_woodbury_update(
         self,
@@ -335,7 +336,7 @@ class MemTv23RLSMoHBlock(nn.Module):
         bsz, seq_len, _ = hidden_states.shape
         g, d = self.num_slots, self.head_dim
         K_all, V_all = self.project_kv(hidden_states, k_nope, v_nat)  # [B, T, G, D]
-        w_sparse, w_soft, eta_logits = self._sparse_write_weights(hidden_states)  # [B, T, G]
+        w_sparse, w_soft, eta_logits, eta, beta = self._sparse_write_weights(hidden_states)  # [B, T, G]
         if token_mask is not None:
             tm = token_mask.unsqueeze(-1).float()
             w_sparse = w_sparse * tm
@@ -427,6 +428,8 @@ class MemTv23RLSMoHBlock(nn.Module):
             "router_probs": probs,
             "slot_idx": slot_idx,
             "eta_logits": eta_logits,
+            "eta": eta,
+            "beta": beta,
             "w_soft": w_soft,
             "w_sparse": w_sparse,
             "dof": dof_new,
@@ -554,10 +557,11 @@ class MemTv23RLSMoHBlock(nn.Module):
         logits = self._last_aux["router_logits"]
         probs = self._last_aux["router_probs"]
         slot_idx = self._last_aux["slot_idx"]
-        w_soft = self._last_aux["w_soft"]
+        eta = self._last_aux["eta"]
         g = self.num_slots
 
-        loss_sparse = w_soft.mean()
+        # Apply L1 sparsity only to eta (never beta) so unsupervised proj_beta cannot collapse.
+        loss_sparse = eta.mean()
         if g >= 2:
             f_g = F.one_hot(slot_idx, num_classes=g).float().mean(dim=0)
             p_g = probs.mean(dim=0)

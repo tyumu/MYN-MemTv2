@@ -10,7 +10,7 @@ fi
 
 WORKDIR="${WORKDIR:-$DEFAULT_WORKDIR}"
 COLAB="${COLAB:-colab}"
-SESSION="${SESSION:-memt-v23-step1}"
+SESSION="${SESSION:-memt-v23-step1b}"
 
 cleanup() {
     echo "[runner] stopping session $SESSION..."
@@ -19,7 +19,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "RUNNING" > "$WORKDIR/v23_step1.status"
+echo "RUNNING" > "$WORKDIR/v23_step1b.status"
 CREATED=0
 for GPU in L4 A100 T4 G4; do
     echo "[runner] trying GPU=$GPU for session $SESSION..."
@@ -32,7 +32,7 @@ for GPU in L4 A100 T4 G4; do
 done
 
 if [ "$CREATED" -ne 1 ]; then
-    echo "FAILED_NO_GPU" > "$WORKDIR/v23_step1.status"
+    echo "FAILED_NO_GPU" > "$WORKDIR/v23_step1b.status"
     exit 1
 fi
 
@@ -51,9 +51,9 @@ echo "[runner] executing colab_memt_v2_3_step1.py..."
 "$COLAB" exec -s "$SESSION" -f "$WORKDIR/colab_memt_v2_3_step1.py" --timeout 0
 
 echo "[runner] downloading results..."
-"$COLAB" download -s "$SESSION" /content/memt_v2_3_step1_result.json "$WORKDIR/memt_v2_3_step1_result.json"
-"$COLAB" download -s "$SESSION" /content/memt_v2_3_step1_gemma4_best.pt "$WORKDIR/memt_v2_3_step1_gemma4_best.pt"
+"$COLAB" download -s "$SESSION" /content/memt_v2_3_step1b_result.json "$WORKDIR/memt_v2_3_step1b_result.json"
+"$COLAB" download -s "$SESSION" /content/memt_v2_3_step1b_gemma4_best.pt "$WORKDIR/memt_v2_3_step1b_gemma4_best.pt"
 
-echo "DONE" > "$WORKDIR/v23_step1.status"
+echo "DONE" > "$WORKDIR/v23_step1b.status"
 echo "[runner] ALL DONE!"
 
