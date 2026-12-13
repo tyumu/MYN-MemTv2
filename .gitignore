@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Model checkpoints & large artifacts
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.gguf
+*.npz
+
+# Large generated training datasets (regenerate via dataset_gen*.py)
+data/train_*.jsonl
+
+# Logs & temporary status files
+*.log
+*.status
+*.tmp
+

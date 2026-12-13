@@ -1,0 +1,240 @@
+{
+  "model": "google/gemma-4-12B-it",
+  "total_steps": 250,
+  "n_memt_params": 63284320,
+  "history": [
+    {
+      "step": 0,
+      "delta_swap": 0.0,
+      "spot_acc": 0.0
+    },
+    {
+      "step": 50,
+      "delta_swap": 0.0419
+    },
+    {
+      "step": 100,
+      "delta_swap": 0.0884
+    },
+    {
+      "step": 150,
+      "delta_swap": 0.05
+    },
+    {
+      "step": 200,
+      "delta_swap": 0.2883
+    },
+    {
+      "step": 250,
+      "delta_swap": 0.4542,
+      "spot_acc": 0.0
+    }
+  ],
+  "spot_step0": {
+    "hits": 0,
+    "total": 20,
+    "acc": 0.0,
+    "by_category": {
+      "basic": {
+        "hits": 0,
+        "total": 7,
+        "acc": 0.0
+      },
+      "empty": {
+        "hits": 0,
+        "total": 1,
+        "acc": 0.0
+      },
+      "mixed": {
+        "hits": 0,
+        "total": 5,
+        "acc": 0.0
+      },
+      "overwrite": {
+        "hits": 0,
+        "total": 5,
+        "acc": 0.0
+      },
+      "unrelated": {
+        "hits": 0,
+        "total": 2,
+        "acc": 0.0
+      }
+    }
+  },
+  "spot_final": {
+    "hits": 0,
+    "total": 20,
+    "acc": 0.0,
+    "by_category": {
+      "basic": {
+        "hits": 0,
+        "total": 7,
+        "acc": 0.0
+      },
+      "empty": {
+        "hits": 0,
+        "total": 1,
+        "acc": 0.0
+      },
+      "mixed": {
+        "hits": 0,
+        "total": 5,
+        "acc": 0.0
+      },
+      "overwrite": {
+        "hits": 0,
+        "total": 5,
+        "acc": 0.0
+      },
+      "unrelated": {
+        "hits": 0,
+        "total": 2,
+        "acc": 0.0
+      }
+    }
+  },
+  "spot_final_rows": [
+    {
+      "id": "spot_00000",
+      "category": "mixed",
+      "answer": "4829",
+      "abstain": false,
+      "pred": "1234"
+    },
+    {
+      "id": "spot_00001",
+      "category": "basic",
+      "answer": "秋の月",
+      "abstain": false,
+      "pred": "古い鍵"
+    },
+    {
+      "id": "spot_00002",
+      "category": "mixed",
+      "answer": "キリノ町",
+      "abstain": false,
+      "pred": "函館"
+    },
+    {
+      "id": "spot_00003",
+      "category": "basic",
+      "answer": "ミネストローネ",
+      "abstain": false,
+      "pred": "唐揚げ"
+    },
+    {
+      "id": "spot_00004",
+      "category": "unrelated",
+      "answer": "覚えてないよ。",
+      "abstain": true,
+      "pred": "函館"
+    },
+    {
+      "id": "spot_00005",
+      "category": "mixed",
+      "answer": "ドリア",
+      "abstain": false,
+      "pred": "唐揚げ"
+    },
+    {
+      "id": "spot_00006",
+      "category": "overwrite",
+      "answer": "アオバ市",
+      "abstain": false,
+      "pred": "函館"
+    },
+    {
+      "id": "spot_00007",
+      "category": "mixed",
+      "answer": "キーマカレー",
+      "abstain": false,
+      "pred": "唐揚げ"
+    },
+    {
+      "id": "spot_00008",
+      "category": "basic",
+      "answer": "5173",
+      "abstain": false,
+      "pred": "1234"
+    },
+    {
+      "id": "spot_00009",
+      "category": "basic",
+      "answer": "ミント",
+      "abstain": false,
+      "pred": "モカ"
+    },
+    {
+      "id": "spot_00010",
+      "category": "overwrite",
+      "answer": "キーマカレー",
+      "abstain": false,
+      "pred": "唐揚げ"
+    },
+    {
+      "id": "spot_00011",
+      "category": "basic",
+      "answer": "秋の月",
+      "abstain": false,
+      "pred": "古い鍵"
+    },
+    {
+      "id": "spot_00012",
+      "category": "basic",
+      "answer": "柚子茶",
+      "abstain": false,
+      "pred": "サイダー"
+    },
+    {
+      "id": "spot_00013",
+      "category": "basic",
+      "answer": "キーマカレー",
+      "abstain": false,
+      "pred": "唐揚げ"
+    },
+    {
+      "id": "spot_00014",
+      "category": "overwrite",
+      "answer": "アップルティー",
+      "abstain": false,
+      "pred": "チャイ"
+    },
+    {
+      "id": "spot_00015",
+      "category": "overwrite",
+      "answer": "朝焼けの橋",
+      "abstain": false,
+      "pred": "古い鍵"
+    },
+    {
+      "id": "spot_00016",
+      "category": "empty",
+      "answer": "覚えてないよ。",
+      "abstain": true,
+      "pred": "申し訳ありませんが、提供された情報の中に「ユキト」という人物の居住"
+    },
+    {
+      "id": "spot_00017",
+      "category": "mixed",
+      "answer": "クリームソーダ",
+      "abstain": false,
+      "pred": "チャイ"
+    },
+    {
+      "id": "spot_00018",
+      "category": "overwrite",
+      "answer": "キリノ町",
+      "abstain": false,
+      "pred": "函館"
+    },
+    {
+      "id": "spot_00019",
+      "category": "unrelated",
+      "answer": "覚えてないよ。",
+      "abstain": true,
+      "pred": "唐揚げ"
+    }
+  ],
+  "elapsed_sec": 3169.2
+}
