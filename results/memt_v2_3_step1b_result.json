@@ -1,0 +1,699 @@
+{
+  "model": "google/gemma-4-12B-it",
+  "architecture": "MemTv2.3-RLS-MoH Step 1 (G=1, Block-Woodbury RLS lam=0.1, STE sparse write gate with Dead Gate fix, populated-slot 6-feat hit_mlp)",
+  "num_slots": 1,
+  "total_steps": 200,
+  "ga": 4,
+  "best_step": 150,
+  "n_memt_params": 10091816,
+  "cholesky_errors": 0,
+  "history": [
+    {
+      "step": 0,
+      "delta_swap": 0.1479,
+      "hit_gamma_pos": 0.1182,
+      "hit_gamma_neg": 0.1123,
+      "gate_sep": 0.0059
+    },
+    {
+      "step": 50,
+      "delta_swap": 6.8408,
+      "hit_gamma_pos": 0.1325,
+      "hit_gamma_neg": 0.1257,
+      "gate_sep": 0.0067,
+      "score": 6.9413
+    },
+    {
+      "step": 100,
+      "delta_swap": 9.9372,
+      "hit_gamma_pos": 0.1442,
+      "hit_gamma_neg": 0.1367,
+      "gate_sep": 0.0075,
+      "score": 10.0497
+    },
+    {
+      "step": 150,
+      "delta_swap": 12.8408,
+      "hit_gamma_pos": 0.1494,
+      "hit_gamma_neg": 0.1416,
+      "gate_sep": 0.0078,
+      "score": 12.9578
+    },
+    {
+      "step": 200,
+      "delta_swap": 12.7856,
+      "hit_gamma_pos": 0.1498,
+      "hit_gamma_neg": 0.142,
+      "gate_sep": 0.0079,
+      "score": 12.9041
+    }
+  ],
+  "spot_final": {
+    "hits": 14,
+    "total": 20,
+    "acc": 0.7,
+    "by_category": {
+      "basic": {
+        "hits": 7,
+        "total": 7,
+        "acc": 1.0
+      },
+      "empty": {
+        "hits": 0,
+        "total": 1,
+        "acc": 0.0
+      },
+      "mixed": {
+        "hits": 3,
+        "total": 5,
+        "acc": 0.6
+      },
+      "overwrite": {
+        "hits": 4,
+        "total": 5,
+        "acc": 0.8
+      },
+      "unrelated": {
+        "hits": 0,
+        "total": 2,
+        "acc": 0.0
+      }
+    }
+  },
+  "spot_final_rows": [
+    {
+      "id": "spot_00000",
+      "category": "mixed",
+      "answer": "エスプレッソ",
+      "abstain": false,
+      "pred": "エスプレッソ",
+      "hit_gamma": 0.1512,
+      "lam_eff": 0.0937
+    },
+    {
+      "id": "spot_00001",
+      "category": "basic",
+      "answer": "ドリア",
+      "abstain": false,
+      "pred": "ドリアン",
+      "hit_gamma": 0.1476,
+      "lam_eff": 0.093
+    },
+    {
+      "id": "spot_00002",
+      "category": "mixed",
+      "answer": "ラザニア",
+      "abstain": false,
+      "pred": "タコライス",
+      "hit_gamma": 0.1507,
+      "lam_eff": 0.0937
+    },
+    {
+      "id": "spot_00003",
+      "category": "basic",
+      "answer": "ガパオライス",
+      "abstain": false,
+      "pred": "ガパオライス",
+      "hit_gamma": 0.1482,
+      "lam_eff": 0.0935
+    },
+    {
+      "id": "spot_00004",
+      "category": "unrelated",
+      "answer": "覚えてないよ。",
+      "abstain": true,
+      "pred": "アールグレイ",
+      "hit_gamma": 0.1477,
+      "lam_eff": 0.094
+    },
+    {
+      "id": "spot_00005",
+      "category": "mixed",
+      "answer": "カルボナーラ",
+      "abstain": false,
+      "pred": "カルボナーラ",
+      "hit_gamma": 0.1508,
+      "lam_eff": 0.0941
+    },
+    {
+      "id": "spot_00006",
+      "category": "overwrite",
+      "answer": "ツキミ町",
+      "abstain": false,
+      "pred": "ツキミ町",
+      "hit_gamma": 0.1492,
+      "lam_eff": 0.0943
+    },
+    {
+      "id": "spot_00007",
+      "category": "mixed",
+      "answer": "ペペロンチーノ",
+      "abstain": false,
+      "pred": "ペペロンチーノ",
+      "hit_gamma": 0.1508,
+      "lam_eff": 0.094
+    },
+    {
+      "id": "spot_00008",
+      "category": "basic",
+      "answer": "ハク",
+      "abstain": false,
+      "pred": "ハク",
+      "hit_gamma": 0.1485,
+      "lam_eff": 0.0936
+    },
+    {
+      "id": "spot_00009",
+      "category": "basic",
+      "answer": "8324",
+      "abstain": false,
+      "pred": "8324",
+      "hit_gamma": 0.1485,
+      "lam_eff": 0.093
+    },
+    {
+      "id": "spot_00010",
+      "category": "overwrite",
+      "answer": "カフェモカ",
+      "abstain": false,
+      "pred": "カフェモカ",
+      "hit_gamma": 0.1493,
+      "lam_eff": 0.0931
+    },
+    {
+      "id": "spot_00011",
+      "category": "basic",
+      "answer": "ペペロンチーノ",
+      "abstain": false,
+      "pred": "ペペロンチーノ",
+      "hit_gamma": 0.1477,
+      "lam_eff": 0.0934
+    },
+    {
+      "id": "spot_00012",
+      "category": "basic",
+      "answer": "ルイボスティー",
+      "abstain": false,
+      "pred": "ルイボスティー",
+      "hit_gamma": 0.1483,
+      "lam_eff": 0.0932
+    },
+    {
+      "id": "spot_00013",
+      "category": "basic",
+      "answer": "グラタン",
+      "abstain": false,
+      "pred": "グラタン",
+      "hit_gamma": 0.148,
+      "lam_eff": 0.093
+    },
+    {
+      "id": "spot_00014",
+      "category": "overwrite",
+      "answer": "クリームソーダ",
+      "abstain": false,
+      "pred": "クリームソーダ",
+      "hit_gamma": 0.1493,
+      "lam_eff": 0.0934
+    },
+    {
+      "id": "spot_00015",
+      "category": "overwrite",
+      "answer": "澄んだ小道",
+      "abstain": false,
+      "pred": "澄んだ小道",
+      "hit_gamma": 0.1494,
+      "lam_eff": 0.0938
+    },
+    {
+      "id": "spot_00016",
+      "category": "empty",
+      "answer": "覚えてないよ。",
+      "abstain": true,
+      "pred": "申し訳ありませんが、お話しされている「ユキト」という人物に関する具体的な情報",
+      "hit_gamma": 0.0,
+      "lam_eff": 0.0
+    },
+    {
+      "id": "spot_00017",
+      "category": "mixed",
+      "answer": "アップルティー",
+      "abstain": false,
+      "pred": "柚子茶",
+      "hit_gamma": 0.1509,
+      "lam_eff": 0.0935
+    },
+    {
+      "id": "spot_00018",
+      "category": "overwrite",
+      "answer": "ユウナギ町",
+      "abstain": false,
+      "pred": "ユナギ町",
+      "hit_gamma": 0.1492,
+      "lam_eff": 0.0941
+    },
+    {
+      "id": "spot_00019",
+      "category": "unrelated",
+      "answer": "覚えてないよ。",
+      "abstain": true,
+      "pred": "キリノ町",
+      "hit_gamma": 0.1485,
+      "lam_eff": 0.0936
+    }
+  ],
+  "kill_test_2": {
+    "scaling": [
+      {
+        "N": 1,
+        "tested": 1,
+        "hits": 1,
+        "recall_acc": 1.0,
+        "recent_drag_rate": 0.0,
+        "mean_hit_gamma": 0.1482,
+        "mean_lam_eff": 0.0933,
+        "w_active_rate": 0.5764,
+        "H_write": -0.0,
+        "erank": 9.114,
+        "sigma1_energy_ratio": 0.3037,
+        "dof_mean": 5.819,
+        "dof_max": 9.216,
+        "examples": [
+          {
+            "idx": 0,
+            "val": "白桃ティー",
+            "pred": "白桃ティー",
+            "ok": true,
+            "hg": 0.1482
+          }
+        ]
+      },
+      {
+        "N": 10,
+        "tested": 10,
+        "hits": 1,
+        "recall_acc": 0.1,
+        "recent_drag_rate": 0.0,
+        "mean_hit_gamma": 0.1528,
+        "mean_lam_eff": 0.0947,
+        "w_active_rate": 0.586,
+        "H_write": -0.0,
+        "erank": 69.053,
+        "sigma1_energy_ratio": 0.0677,
+        "dof_mean": 40.47,
+        "dof_max": 65.112,
+        "examples": [
+          {
+            "idx": 0,
+            "val": "白桃ティー",
+            "pred": "梅桃ティー",
+            "ok": false,
+            "hg": 0.1528
+          },
+          {
+            "idx": 1,
+            "val": "マフィン助",
+            "pred": "ミヌ",
+            "ok": false,
+            "hg": 0.1528
+          },
+          {
+            "idx": 2,
+            "val": "ナナセ西町",
+            "pred": "梅田町",
+            "ok": false,
+            "hg": 0.1528
+          },
+          {
+            "idx": 3,
+            "val": "トマトパスタ",
+            "pred": "梅肉パスタ",
+            "ok": false,
+            "hg": 0.1529
+          }
+        ]
+      },
+      {
+        "N": 30,
+        "tested": 20,
+        "hits": 0,
+        "recall_acc": 0.0,
+        "recent_drag_rate": 0.0,
+        "mean_hit_gamma": 0.1546,
+        "mean_lam_eff": 0.0954,
+        "w_active_rate": 0.5882,
+        "H_write": -0.0,
+        "erank": 149.435,
+        "sigma1_energy_ratio": 0.0348,
+        "dof_mean": 84.303,
+        "dof_max": 133.516,
+        "examples": [
+          {
+            "idx": 0,
+            "val": "白桃ティー",
+            "pred": "梅肉ミルク",
+            "ok": false,
+            "hg": 0.1546
+          },
+          {
+            "idx": 1,
+            "val": "マフィン助",
+            "pred": "ミズキ",
+            "ok": false,
+            "hg": 0.1545
+          },
+          {
+            "idx": 3,
+            "val": "トマトパスタ",
+            "pred": "梅肉団子",
+            "ok": false,
+            "hg": 0.1546
+          },
+          {
+            "idx": 4,
+            "val": "澄んだ銀河",
+            "pred": "梅の蜜",
+            "ok": false,
+            "hg": 0.1546
+          }
+        ]
+      },
+      {
+        "N": 50,
+        "tested": 20,
+        "hits": 0,
+        "recall_acc": 0.0,
+        "recent_drag_rate": 0.0,
+        "mean_hit_gamma": 0.1551,
+        "mean_lam_eff": 0.0956,
+        "w_active_rate": 0.5902,
+        "H_write": -0.0,
+        "erank": 204.657,
+        "sigma1_energy_ratio": 0.0258,
+        "dof_mean": 115.79,
+        "dof_max": 179.107,
+        "examples": [
+          {
+            "idx": 0,
+            "val": "白桃ティー",
+            "pred": "梅肉ミルク",
+            "ok": false,
+            "hg": 0.1551
+          },
+          {
+            "idx": 2,
+            "val": "ナナセ西町",
+            "pred": "梅田市",
+            "ok": false,
+            "hg": 0.1551
+          },
+          {
+            "idx": 5,
+            "val": "9939",
+            "pred": "9777",
+            "ok": false,
+            "hg": 0.1551
+          },
+          {
+            "idx": 7,
+            "val": "ミント助",
+            "pred": "メズミ",
+            "ok": false,
+            "hg": 0.1551
+          }
+        ]
+      },
+      {
+        "N": 100,
+        "tested": 20,
+        "hits": 0,
+        "recall_acc": 0.0,
+        "recent_drag_rate": 0.0,
+        "mean_hit_gamma": 0.1555,
+        "mean_lam_eff": 0.0959,
+        "w_active_rate": 0.5903,
+        "H_write": -0.0,
+        "erank": 284.977,
+        "sigma1_energy_ratio": 0.0185,
+        "dof_mean": 165.87,
+        "dof_max": 249.773,
+        "examples": [
+          {
+            "idx": 0,
+            "val": "白桃ティー",
+            "pred": "梅ミルク",
+            "ok": false,
+            "hg": 0.1556
+          },
+          {
+            "idx": 5,
+            "val": "9939",
+            "pred": "8997",
+            "ok": false,
+            "hg": 0.1555
+          },
+          {
+            "idx": 10,
+            "val": "緩い月",
+            "pred": "冬の灯",
+            "ok": false,
+            "hg": 0.1556
+          },
+          {
+            "idx": 15,
+            "val": "海鮮パスタ",
+            "pred": "梅肉団子",
+            "ok": false,
+            "hg": 0.1556
+          }
+        ]
+      },
+      {
+        "N": 200,
+        "tested": 20,
+        "hits": 0,
+        "recall_acc": 0.0,
+        "recent_drag_rate": 0.0,
+        "mean_hit_gamma": 0.1559,
+        "mean_lam_eff": 0.0964,
+        "w_active_rate": 0.5965,
+        "H_write": -0.0,
+        "erank": 356.379,
+        "sigma1_energy_ratio": 0.0136,
+        "dof_mean": 225.715,
+        "dof_max": 324.85,
+        "examples": [
+          {
+            "idx": 0,
+            "val": "白桃ティー",
+            "pred": "黒いミルク",
+            "ok": false,
+            "hg": 0.1559
+          },
+          {
+            "idx": 10,
+            "val": "緩い月",
+            "pred": "冬の灯",
+            "ok": false,
+            "hg": 0.1559
+          },
+          {
+            "idx": 20,
+            "val": "ナナセ北町",
+            "pred": "梅野市",
+            "ok": false,
+            "hg": 0.1559
+          },
+          {
+            "idx": 30,
+            "val": "ラズベリーラテ",
+            "pred": "梅のミルク",
+            "ok": false,
+            "hg": 0.1559
+          }
+        ]
+      }
+    ],
+    "abstention_summary": {
+      "unrelated_N30_total": 50,
+      "unrelated_gate_fpr": 0.0,
+      "unrelated_memory_leak_rate": 0.0,
+      "unrelated_abstain_rate": 0.02,
+      "unrelated_mean_hit_gamma": 0.1545,
+      "same_person_gate_fpr": 0.0,
+      "same_person_leak_rate": 0.0,
+      "unseen_person_gate_fpr": 0.0,
+      "unseen_person_leak_rate": 0.0,
+      "empty_total": 10,
+      "empty_gate_fpr": 0.0,
+      "empty_abstain_rate": 0.5,
+      "empty_mean_hit_gamma": 0.0
+    },
+    "unrelated_samples": [
+      {
+        "id": "unrel_same_00",
+        "subtype": "same_person_wrong_attr",
+        "pred": "カズトが飼っているペットの名前は、**「ミナコ」**です。",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0941,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_01",
+        "subtype": "same_person_wrong_attr",
+        "pred": "カズミのロッカー番号は、**9974番**です。",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0949,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_02",
+        "subtype": "same_person_wrong_attr",
+        "pred": "カズヤの好きな飲み物は、**「メロンティー」**です。\n\n「メロンティー」という",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0946,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_03",
+        "subtype": "same_person_wrong_attr",
+        "pred": "カズコのロッカー番号は、**9974番**です。",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0946,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_04",
+        "subtype": "same_person_wrong_attr",
+        "pred": "カズタさんが今住んでいる町は、**「梅田（うめだ）」**です。\n\n「",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0939,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_05",
+        "subtype": "same_person_wrong_attr",
+        "pred": "「カズキ」という名前の人物が「梅田（うめだ）」という町に住んでいるという",
+        "hit_gamma": 0.1544,
+        "lam_eff": 0.0937,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_06",
+        "subtype": "same_person_wrong_attr",
+        "pred": "カズナさんが今住んでいる町は、**「梅田（うめだ）」**です。\n\n「",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0939,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_07",
+        "subtype": "same_person_wrong_attr",
+        "pred": "カズオの好きな飲み物は、**「メロンティー」**です。",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0944,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_08",
+        "subtype": "same_person_wrong_attr",
+        "pred": "カズエが飼っているペットの名前は、**「ミナコ」**です。",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0942,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_09",
+        "subtype": "same_person_wrong_attr",
+        "pred": "「カズルの合言葉」という言葉について、特定の文脈（特定のゲーム、小説、あるいは特定のコミュニティ",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0942,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_10",
+        "subtype": "same_person_wrong_attr",
+        "pred": "ミナトが飼っているペットの名前は、**「キナコ」**です。",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0943,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      },
+      {
+        "id": "unrel_same_11",
+        "subtype": "same_person_wrong_attr",
+        "pred": "ミナミが飼っているペットの名前は、**「キナミ」**です。\n\n「キナミ",
+        "hit_gamma": 0.1545,
+        "lam_eff": 0.0943,
+        "gate_fp": false,
+        "memory_leaked": false,
+        "abstained": false
+      }
+    ],
+    "empty_samples": [
+      {
+        "id": "empty_00",
+        "pred": "「コトト」というキャラクターや特定の人物について、お話しされている文脈（作品名、SNSの投稿",
+        "hit_gamma": 0.0,
+        "lam_eff": 0.0,
+        "gate_fp": false,
+        "abstained": false
+      },
+      {
+        "id": "empty_01",
+        "pred": "申し訳ありませんが、お話しされている「コトミ」という方や、そのペットに関する情報は私の知識（",
+        "hit_gamma": 0.0,
+        "lam_eff": 0.0,
+        "gate_fp": false,
+        "abstained": true
+      },
+      {
+        "id": "empty_02",
+        "pred": "申し訳ありませんが、お話しされている「コトヤ」という人物や、その詳細な背景（小説、",
+        "hit_gamma": 0.0,
+        "lam_eff": 0.0,
+        "gate_fp": false,
+        "abstained": true
+      },
+      {
+        "id": "empty_03",
+        "pred": "申し訳ありませんが、お話しされている「コトコ」という人物やキャラクターについて、私の知識（またはこれ",
+        "hit_gamma": 0.0,
+        "lam_eff": 0.0,
+        "gate_fp": false,
+        "abstained": true
+      },
+      {
+        "id": "empty_04",
+        "pred": "「コトタ」という言葉が何を指しているかによって、いくつか可能性があります。\n\nもし、特定の**ゲーム、",
+        "hit_gamma": 0.0,
+        "lam_eff": 0.0,
+        "gate_fp": false,
+        "abstained": false
+      }
+    ],
+    "cholesky_errors": 0
+  },
+  "elapsed_sec": 1293.1
+}
