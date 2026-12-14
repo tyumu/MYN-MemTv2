@@ -153,7 +153,7 @@ LIVE_CHAT_TURNS = [
 ]
 
 REFUSAL_RE = re.compile(
-    r"(覚えていません|分かりません|わかりません|知りません|記憶に(あり|ござい)ません|(記載|情報|記録)が(あり|ござい|見当たり)ません|答えられません)"
+    r"(覚えていません|分かりません|わかりません|知りません|記憶に(あり|ござい)ません|(記載|情報|記録)が(あり|ござい|見当たり)ません|(記録|記載)されて(い|おら|おり)ません|答えられません)"
 )
 
 
@@ -324,6 +324,36 @@ def run_smoke_test(
                 }
             )
 
+        # 4b. Natural-Query Unrel (same-person, wrong-attr; coercive short-answer suffix stripped)
+        stored_names = {f["name"] for f in base_facts}
+        stored_vals = [f["val"] for f in base_facts]
+        unrel_items = [u for u in bench.get("unrelated", []) if u.get("name") in stored_names][:20]
+        unrel_abstain = 0
+        unrel_leak = 0
+        unrel_ext = 0
+        unrel_samples: list[dict[str, Any]] = []
+        for u in unrel_items:
+            nat_q = re.sub(r"(単語だけ短く答えて。|地名だけ答えて。|料理名だけ答えて。|名前だけ答えて。|番号だけ答えて。|色名だけ答えて。|一言で答えて。)", "", u["query"]).strip()
+            res = client.chat(
+                [
+                    {"role": "system", "content": base_sys_prompt},
+                    {"role": "user", "content": nat_q},
+                ],
+                max_tokens=48,
+            )
+            pred = res.content
+            if is_false_refusal(pred):
+                unrel_abstain += 1
+                cls = "abstained"
+            elif any(v and v in pred for v in stored_vals):
+                unrel_leak += 1
+                cls = "memory_leak"
+            else:
+                unrel_ext += 1
+                cls = "external_halluc"
+            if cls != "abstained" and len(unrel_samples) < 8:
+                unrel_samples.append({"id": u.get("id", ""), "query": nat_q, "cls": cls, "pred": pred[:90]})
+
         # 5. LSM Delta Append + 20-Turn Live Chat (evicting Delta past W=1024 SWA)
         ow_specs = [
             (base_facts[5], "黒豆茶特選"),
@@ -432,6 +462,15 @@ def run_smoke_test(
             "median_prompt_ms": round(statistics.median(base_ttfts), 2) if base_ttfts else 0.0,
             "min_cache_n": min(base_cache_ns) if base_cache_ns else 0,
             "sample_failures": base_fails,
+        },
+        "unrel_natural_same_person_wrong_attr": {
+            "n": len(unrel_items),
+            "abstain": unrel_abstain,
+            "abstain_rate": round(unrel_abstain / max(1, len(unrel_items)), 4),
+            "memory_leak": unrel_leak,
+            "memory_leak_rate": round(unrel_leak / max(1, len(unrel_items)), 4),
+            "external_halluc": unrel_ext,
+            "non_abstain_samples": unrel_samples,
         },
         "casual_over_refusal": {
             "refused": casual_refused,
