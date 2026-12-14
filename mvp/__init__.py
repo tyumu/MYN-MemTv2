@@ -1,5 +1,12 @@
 """MYN-MemTv2 3-component MVP package (Clean Architecture boundaries + runtime safety)."""
 
+from mvp.extractor import (
+    EXTRACTOR_SYSTEM_PROMPT,
+    ExtractionOp,
+    ExtractionReport,
+    MemoryExtractor,
+    parse_extraction_ops,
+)
 from mvp.llama_client import LlamaServerClient
 from mvp.memory_store import MemoryStore
 from mvp.orchestrator import JobPriority, SessionOrchestrator, SingleSlotScheduler
@@ -22,13 +29,17 @@ from mvp.prompt_formatter import (
 from mvp.slot_manager import SlotManifestManager
 
 __all__ = [
+    "EXTRACTOR_SYSTEM_PROMPT",
     "SCOPED_SYS_RULES",
     "ChatResult",
+    "ExtractionOp",
+    "ExtractionReport",
     "InstinctState",
     "InternalLogRecord",
     "JobPriority",
     "LLMGateway",
     "LlamaServerClient",
+    "MemoryExtractor",
     "MemoryRecord",
     "MemoryRepository",
     "MemoryStore",
@@ -40,4 +51,5 @@ __all__ = [
     "compute_prompt_hash",
     "format_base_system_prompt",
     "format_delta_update_message",
+    "parse_extraction_ops",
 ]

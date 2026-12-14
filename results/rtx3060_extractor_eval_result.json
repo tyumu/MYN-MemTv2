@@ -1,0 +1,175 @@
+{
+  "seed_ids": {
+    "drink": 1,
+    "allergy": 2,
+    "hobby": 3
+  },
+  "total_cases": 12,
+  "json_parse_rate": 1.0,
+  "add_recall": 1.0,
+  "overwrite_recall": 1.0,
+  "delete_recall": 1.0,
+  "none_false_positive_rate": 0.0,
+  "median_latency_ms": 1594.81,
+  "counts": {
+    "parse_ok": 12,
+    "ADD_hit": 4,
+    "ADD_total": 4,
+    "OVERWRITE_hit": 2,
+    "OVERWRITE_total": 2,
+    "DELETE_hit": 2,
+    "DELETE_total": 2,
+    "NONE_fp": 0,
+    "NONE_total": 4
+  },
+  "details": [
+    {
+      "id": "add_01",
+      "kind": "ADD",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [
+        5
+      ],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 2222.88,
+      "raw_output": "{\"ops\": [{\"op\": \"ADD\", \"entity\": \"ユーザー\", \"attr\": \"居住地\", \"value\": \"福岡市早良区\", \"text\": \"ユーザーは来月から福岡市の早良区に引っ越す。\"}]}"
+    },
+    {
+      "id": "add_02",
+      "kind": "ADD",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [
+        6
+      ],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 2024.32,
+      "raw_output": "{\"ops\": [{\"op\": \"ADD\", \"entity\": \"ペット\", \"attr\": \"名前\", \"value\": \"もち\", \"text\": \"ユーザーは「もち」という名前の白猫を飼い始めた。\"}]}"
+    },
+    {
+      "id": "add_03",
+      "kind": "ADD",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [
+        7
+      ],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 2089.35,
+      "raw_output": "{\"ops\": [{\"op\": \"ADD\", \"entity\": \"ユーザー\", \"attr\": \"誕生日\", \"value\": \"11月23日\", \"text\": \"ユーザーの誕生日は11月23日である。\"}]}"
+    },
+    {
+      "id": "add_04",
+      "kind": "ADD",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [
+        8
+      ],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 2157.06,
+      "raw_output": "{\"ops\": [{\"op\": \"ADD\", \"entity\": \"ユーザー\", \"attr\": \"愛車\", \"value\": \"ホンダのN-BOX\", \"text\": \"ユーザーの愛車はホンダのN-BOXである。\"}]}"
+    },
+    {
+      "id": "ow_01",
+      "kind": "OVERWRITE",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [
+        9
+      ],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 2161.37,
+      "raw_output": "{\"ops\": [{\"op\": \"ADD\", \"entity\": \"ユーザー\", \"attr\": \"好きな飲み物\", \"value\": \"ほうじ茶\", \"text\": \"ユーザーの好きな飲み物はほうじ茶に変わった。\"}]}"
+    },
+    {
+      "id": "ow_02",
+      "kind": "OVERWRITE",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [
+        10
+      ],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 2271.3,
+      "raw_output": "{\"ops\": [{\"op\": \"ADD\", \"entity\": \"ユーザー\", \"attr\": \"日曜日の運動\", \"value\": \"水泳\", \"text\": \"ユーザーは毎週日曜日の運動をランニングから水泳に切り替えた。\"}]}"
+    },
+    {
+      "id": "del_01",
+      "kind": "DELETE",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [],
+      "deleted_ids": [
+        2
+      ],
+      "skipped": [],
+      "latency_ms": 1161.76,
+      "raw_output": "{\"ops\": [{\"op\": \"DELETE\", \"fact_id\": 2}]}"
+    },
+    {
+      "id": "del_02",
+      "kind": "DELETE",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [],
+      "deleted_ids": [
+        4
+      ],
+      "skipped": [],
+      "latency_ms": 1165.3,
+      "raw_output": "{\"ops\": [{\"op\": \"DELETE\", \"fact_id\": 4}]}"
+    },
+    {
+      "id": "none_01",
+      "kind": "NONE",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 944.0,
+      "raw_output": "{\"ops\": [{\"op\": \"NONE\"}]}"
+    },
+    {
+      "id": "none_02",
+      "kind": "NONE",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 927.62,
+      "raw_output": "{\"ops\": [{\"op\": \"NONE\"}]}"
+    },
+    {
+      "id": "none_03",
+      "kind": "NONE",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 916.72,
+      "raw_output": "{\"ops\": [{\"op\": \"NONE\"}]}"
+    },
+    {
+      "id": "none_04",
+      "kind": "NONE",
+      "passed": true,
+      "parse_error": null,
+      "added_ids": [],
+      "deleted_ids": [],
+      "skipped": [],
+      "latency_ms": 942.37,
+      "raw_output": "{\"ops\": [{\"op\": \"NONE\"}]}"
+    }
+  ]
+}
