@@ -31,6 +31,7 @@ if str(_ROOT) not in sys.path:
 
 from mvp.llama_client import LlamaServerClient
 from mvp.memory_store import MemoryStore
+from mvp.prompt_formatter import format_base_system_prompt, format_delta_update_message
 
 NOISE_FILLER_LINES = [
     "今日は朝から少し曇っていて、洗濯物を外に出すか迷ったよ。",
@@ -244,7 +245,7 @@ def run_smoke_test(
                     )
                     noise_idx += 1
 
-        base_sys_prompt = store.build_base_system_prompt()
+        base_sys_prompt = format_base_system_prompt(store.list_facts(layer='base', active_only=True))
         telemetry_start = query_gpu_telemetry()
 
         # 1. Cold Base Prefill (warmup query on Head fact 0)
@@ -366,7 +367,7 @@ def run_smoke_test(
             ow_ctx = f["context"].replace(f["val"], new_val, 1) if f["val"] in f["context"] else f"{f['name']}は{new_val}に変更。"
             store.add_fact(f"最新情報として、{ow_ctx}", entity=f["name"], attr=f["attr"], value=new_val, layer="delta")
 
-        delta_msg = store.build_delta_update_message("wave1")
+        delta_msg = format_delta_update_message(store.list_facts(layer="delta", active_only=True), wave_label="wave1")
         conv_msgs: list[dict[str, str]] = [
             {"role": "system", "content": base_sys_prompt},
             {"role": "user", "content": delta_msg},

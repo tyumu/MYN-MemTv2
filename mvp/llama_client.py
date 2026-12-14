@@ -1,25 +1,13 @@
-"""Minimal HTTP client for standard llama-server (llama.cpp) Prefix KV & Slot Snapshots."""
+"""Minimal HTTP client for standard llama-server (llama.cpp) implementing `LLMGateway`."""
 
 from __future__ import annotations
 
 import json
 import time
-import urllib.error
 import urllib.request
-from dataclasses import dataclass
 from typing import Any
 
-
-@dataclass
-class ChatResult:
-    content: str
-    prompt_n: int
-    cache_n: int
-    prompt_ms: float
-    predicted_n: int
-    predicted_ms: float
-    wall_ms: float
-    raw: dict[str, Any]
+from mvp.ports import ChatResult
 
 
 class LlamaServerClient:

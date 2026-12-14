@@ -1,46 +1,29 @@
-"""SQLite single-file SSOT memory store for MYN-MemTv2 3-component MVP.
+"""SQLite single-file 3-layer SSOT implementation of `MemoryRepository`.
 
-Design rules (validated by Kill Tests 1-4):
-  - Single `<memory_state>` system block (no fake user/assistant turns).
-  - Scoped 3-line instruction (`scoped_prompt_only`) separating personal memory from casual/general chat.
-  - Deterministic Base ordering (`id ASC`) for 100% prefix KV cache hits in `llama-server`.
-  - Append-only Delta (`<memory_update>`) for fast daytime additions/overwrites.
-  - `DELETE` sets `needs_full_recompile = True` (never tombstone-append, avoiding white-bear leaks).
-  - Stop-the-World `compact()` merges active deltas into Base during idle/night.
+3-Layer Data Separation (Round-3 Review):
+  1. `memories`       : Factual memory only (neutral curator writes; stripped on persona distribution).
+  2. `internal_logs`  : Autonomous thoughts / reflections (NEVER injected into prompts; anonymized rows for Growth LoRA).
+  3. `instinct_state` : Hormone / instinct state key-value store.
+
+Persistence only — prompt formatting lives in `mvp.prompt_formatter`.
 """
 
 from __future__ import annotations
 
 import sqlite3
 import time
-from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
-# Persona-free / tone-free structural constraint (no roleplay, no fixed refusal phrase).
-SCOPED_SYS_RULES = (
-    "<memory_state> および <memory_update> には既知の事実が記録されている。"
-    "記録と矛盾する内容や、記載のない人物・属性を事実として捏造しないこと。"
-    "記憶に依存しない話題はその制約を受けない。"
-)
-
-
-@dataclass
-class MemoryRecord:
-    id: int
-    entity: str
-    attr: str
-    value: str
-    text: str
-    layer: str
-    status: str
+from mvp.ports import InstinctState, InternalLogRecord, MemoryRecord
 
 
 class MemoryStore:
-    """Single-file SQLite SSOT backing Base + Delta Prefix KV caching."""
+    """SQLite 3-layer SSOT implementing `mvp.ports.MemoryRepository`."""
 
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = Path(db_path)
-        self.conn = sqlite3.connect(str(self.db_path))
+        self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self._init_schema()
 
@@ -56,6 +39,18 @@ class MemoryStore:
                 layer TEXT NOT NULL CHECK(layer IN ('base', 'delta')),
                 status TEXT NOT NULL CHECK(status IN ('active', 'deleted')) DEFAULT 'active',
                 created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS internal_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind TEXT NOT NULL DEFAULT 'thought',
+                content TEXT NOT NULL,
+                anonymized INTEGER NOT NULL DEFAULT 0 CHECK(anonymized IN (0, 1)),
+                created_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS instinct_state (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
                 updated_at REAL NOT NULL
             );
             CREATE TABLE IF NOT EXISTS meta (
@@ -83,6 +78,8 @@ class MemoryStore:
             ("1" if needed else "0",),
         )
         self.conn.commit()
+
+    # --- Layer 1: Factual memories ---
 
     def add_fact(
         self,
@@ -116,7 +113,9 @@ class MemoryStore:
             return True
         return False
 
-    def list_facts(self, *, layer: str | None = None, active_only: bool = True) -> list[MemoryRecord]:
+    def list_facts(
+        self, *, layer: str | None = None, active_only: bool = True
+    ) -> list[MemoryRecord]:
         clauses: list[str] = []
         params: list[str] = []
         if layer is not None:
@@ -130,21 +129,6 @@ class MemoryStore:
             params,
         ).fetchall()
         return [MemoryRecord(**dict(r)) for r in rows]
-
-    def build_base_system_prompt(self, extra_rules: str = "") -> str:
-        """Build deterministic `<memory_state>` system prompt from active Base facts."""
-        base_facts = self.list_facts(layer="base", active_only=True)
-        body = "\n".join(f.text for f in base_facts)
-        rules = SCOPED_SYS_RULES + (f"\n{extra_rules}" if extra_rules else "")
-        return f"{rules}\n\n<memory_state>\n{body}\n</memory_state>"
-
-    def build_delta_update_message(self, wave_label: str = "live") -> str:
-        """Render active Delta facts as an appendable `<memory_update>` block."""
-        delta_facts = self.list_facts(layer="delta", active_only=True)
-        if not delta_facts:
-            return ""
-        body = "\n".join(f.text for f in delta_facts)
-        return f'<memory_update wave="{wave_label}">\n{body}\n</memory_update>'
 
     def compact(self) -> int:
         """Stop-the-World compaction: drop deleted rows and fold active deltas into Base."""
@@ -168,3 +152,95 @@ class MemoryStore:
         )
         self._set_recompile_flag(False)
         return int(cur.rowcount)
+
+    # --- Layer 2: Internal thought logs (NEVER injected into prompts) ---
+
+    def add_internal_log(
+        self, content: str, *, kind: str = "thought", anonymized: bool = False
+    ) -> int:
+        now = time.time()
+        cur = self.conn.execute(
+            "INSERT INTO internal_logs (kind, content, anonymized, created_at) VALUES (?, ?, ?, ?)",
+            (kind, content, 1 if anonymized else 0, now),
+        )
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def list_internal_logs(
+        self, *, kind: str | None = None, anonymized_only: bool = False
+    ) -> list[InternalLogRecord]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if kind is not None:
+            clauses.append("kind = ?")
+            params.append(kind)
+        if anonymized_only:
+            clauses.append("anonymized = 1")
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        rows = self.conn.execute(
+            f"SELECT id, kind, content, anonymized, created_at FROM internal_logs {where} ORDER BY id ASC",
+            params,
+        ).fetchall()
+        return [
+            InternalLogRecord(
+                id=int(r["id"]),
+                kind=str(r["kind"]),
+                content=str(r["content"]),
+                anonymized=bool(r["anonymized"]),
+                created_at=float(r["created_at"]),
+            )
+            for r in rows
+        ]
+
+    # --- Layer 3: Instinct state ---
+
+    def set_instinct(self, key: str, value: str) -> None:
+        now = time.time()
+        self.conn.execute(
+            """
+            INSERT INTO instinct_state (key, value, updated_at) VALUES (?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+            """,
+            (key, value, now),
+        )
+        self.conn.commit()
+
+    def get_instinct(self, key: str) -> InstinctState | None:
+        row = self.conn.execute(
+            "SELECT key, value, updated_at FROM instinct_state WHERE key = ?",
+            (key,),
+        ).fetchone()
+        if not row:
+            return None
+        return InstinctState(
+            key=str(row["key"]),
+            value=str(row["value"]),
+            updated_at=float(row["updated_at"]),
+        )
+
+    def list_instincts(self) -> list[InstinctState]:
+        rows = self.conn.execute(
+            "SELECT key, value, updated_at FROM instinct_state ORDER BY key ASC"
+        ).fetchall()
+        return [
+            InstinctState(
+                key=str(r["key"]),
+                value=str(r["value"]),
+                updated_at=float(r["updated_at"]),
+            )
+            for r in rows
+        ]
+
+    # --- Distribution Export (strips Layer 1 `memories` and non-anonymized logs) ---
+
+    def export_distribution_snapshot(self) -> dict[str, Any]:
+        """Export persona distribution bundle with ZERO personal factual memories."""
+        anon_logs = self.list_internal_logs(anonymized_only=True)
+        instincts = self.list_instincts()
+        return {
+            "internal_logs": [
+                {"kind": log.kind, "content": log.content, "created_at": log.created_at}
+                for log in anon_logs
+            ],
+            "instinct_state": {st.key: st.value for st in instincts},
+        }
