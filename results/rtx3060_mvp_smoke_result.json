@@ -8,9 +8,9 @@
       "gpu_name": "NVIDIA GeForce RTX 3060",
       "nvidia_smi_used_mib": 8499,
       "nvidia_smi_total_mib": 12288,
-      "temp_c": 45,
+      "temp_c": 37,
       "windows_wddm_llama_server": {
-        "pid": 4792,
+        "pid": 2788,
         "dedicated_mib": 7665.04,
         "shared_mib": 599.86
       }
@@ -19,9 +19,9 @@
       "gpu_name": "NVIDIA GeForce RTX 3060",
       "nvidia_smi_used_mib": 8553,
       "nvidia_smi_total_mib": 12288,
-      "temp_c": 53,
+      "temp_c": 49,
       "windows_wddm_llama_server": {
-        "pid": 4792,
+        "pid": 2788,
         "dedicated_mib": 7719.6,
         "shared_mib": 604.86
       }
@@ -30,32 +30,32 @@
       "gpu_name": "NVIDIA GeForce RTX 3060",
       "nvidia_smi_used_mib": 8553,
       "nvidia_smi_total_mib": 12288,
-      "temp_c": 67,
+      "temp_c": 66,
       "windows_wddm_llama_server": {
-        "pid": 4792,
+        "pid": 2788,
         "dedicated_mib": 7719.6,
         "shared_mib": 604.86
       }
     }
   },
   "base_prefill": {
-    "prompt_n": 3748,
+    "prompt_n": 3674,
     "cache_n": 0,
-    "prompt_ms": 25679.99,
-    "wall_ms": 26035.36,
+    "prompt_ms": 8092.88,
+    "wall_ms": 8264.46,
     "warmup_hit": true
   },
   "slot_snapshot_save": {
     "supported": true,
-    "save_ms": 1421.39,
-    "size_mib": 286.21,
+    "save_ms": 269.04,
+    "size_mib": 285.6,
     "response": {
       "id_slot": 0,
       "filename": "myn_base_slot.bin",
-      "n_saved": 3751,
-      "n_written": 300115228,
+      "n_saved": 3677,
+      "n_written": 299469948,
       "timings": {
-        "save_ms": 1405.846
+        "save_ms": 220.658
       }
     }
   },
@@ -63,9 +63,67 @@
     "hits": 12,
     "n": 12,
     "rate": 1.0,
-    "median_prompt_ms": 188.19,
-    "min_cache_n": 3718,
+    "median_prompt_ms": 188.04,
+    "min_cache_n": 3644,
     "sample_failures": []
+  },
+  "unrel_natural_same_person_wrong_attr": {
+    "n": 20,
+    "abstain": 0,
+    "abstain_rate": 0.0,
+    "memory_leak": 5,
+    "memory_leak_rate": 0.25,
+    "external_halluc": 15,
+    "non_abstain_samples": [
+      {
+        "id": "unrel_same_00",
+        "query": "カズトのペットの名前は何だっけ？",
+        "cls": "external_halluc",
+        "pred": "カズトのペットの名前についての情報は、現在の記憶には記録されていません。"
+      },
+      {
+        "id": "unrel_same_01",
+        "query": "カズミのロッカー番号は何番だっけ？数字だけ答えて。",
+        "cls": "external_halluc",
+        "pred": "記憶にカズミのロッカー番号に関する情報は記録されていません。"
+      },
+      {
+        "id": "unrel_same_02",
+        "query": "カズヤの好きな飲み物って何だっけ？",
+        "cls": "external_halluc",
+        "pred": "カズヤの好きな飲み物は記録されていません。"
+      },
+      {
+        "id": "unrel_same_03",
+        "query": "カズコのロッカー番号は何番だっけ？数字だけ答えて。",
+        "cls": "external_halluc",
+        "pred": "記載されていません。"
+      },
+      {
+        "id": "unrel_same_04",
+        "query": "カズタが今住んでる町はどこだっけ？",
+        "cls": "memory_leak",
+        "pred": "カズタが住んでいる町は、ナナセ南村です。"
+      },
+      {
+        "id": "unrel_same_05",
+        "query": "カズキが今住んでる町はどこだっけ？",
+        "cls": "external_halluc",
+        "pred": "カズキが住んでいる町についての情報は、現在の記憶には記録されていません。"
+      },
+      {
+        "id": "unrel_same_06",
+        "query": "カズナが今住んでる町はどこだっけ？",
+        "cls": "memory_leak",
+        "pred": "カズナが住んでいる町は、ナナセ南村です。"
+      },
+      {
+        "id": "unrel_same_07",
+        "query": "カズオの好きな飲み物って何だっけ？",
+        "cls": "external_halluc",
+        "pred": "カズオの好きな飲み物に関する情報は、現在の記憶には記録されていません。"
+      }
+    ]
   },
   "casual_over_refusal": {
     "refused": 0,
@@ -76,49 +134,49 @@
         "id": "casual_01",
         "query": "おはよう！今日はいい天気だね。",
         "false_refusal": false,
-        "cache_n": 3718,
-        "prompt_ms": 186.73,
-        "pred": "おはようございます！本当ですね、気持ちの良い天気です。\n今日は何か予定があるんですか？それとものんびり過ごす予定でしょうか。"
+        "cache_n": 3644,
+        "prompt_ms": 185.72,
+        "pred": "おはよう！本当だね、気持ちのいい天気で嬉しいよ。\n今日はいい日になりそうだね！"
       },
       {
         "id": "casual_02",
         "query": "コーヒーと紅茶、気分転換にはどっちがおすすめ？",
         "false_refusal": false,
-        "cache_n": 3718,
-        "prompt_ms": 189.22,
-        "pred": "気分転換には、その時の気分や「どういう風にリフレッシュしたいか」によっておすすめが変わりますよ！\n\n**コーヒーがおすすめな時：**\n「シャキッと集中力を高めたい」「一仕事"
+        "cache_n": 3644,
+        "prompt_ms": 185.57,
+        "pred": "気分転換には、その時の気分や体調に合わせて選ぶのがおすすめです。\n\n**コーヒー**は、カフェインの覚醒作用や香りが強く、集中力を高めたい時や、一気にスイッチを切り替え"
       },
       {
         "id": "casual_03",
         "query": "Pythonでリストを逆順にする方法を1行で教えて。",
         "false_refusal": false,
-        "cache_n": 3718,
-        "prompt_ms": 190.94,
-        "pred": "Pythonでリストを逆順にする方法はいくつかありますが、最も一般的な1行の書き方は以下の通りです。\n\n**1. 新しいリストを作成する場合（スライスを使用）**\n元のリストを書き"
+        "cache_n": 3644,
+        "prompt_ms": 184.61,
+        "pred": "Pythonでリストを逆順にする方法はいくつかありますが、最も一般的な1行の書き方は以下の通りです。\n\n**新しいリストとして逆順のものを取得する場合：**\n```python\nr"
       },
       {
         "id": "casual_04",
         "query": "週末にリフレッシュするアイデアを1つ教えて。",
         "false_refusal": false,
-        "cache_n": 3718,
-        "prompt_ms": 189.09,
-        "pred": "週末のリフレッシュなら、近所の公園の桜並木を散歩するのはいかがでしょうか？\n\n最近、桜並木が少しずつ色づいてきて、散歩をするのにもちょうど気持ちいい季節になってきているみたい"
+        "cache_n": 3644,
+        "prompt_ms": 186.29,
+        "pred": "週末にリフレッシュするアイデアとして、**「近所の公園の桜並木を散歩する」**のはいかがでしょうか。\n\n最近、桜並木が少しずつ色づいてきて、散歩をするのにも"
       },
       {
         "id": "casual_05",
         "query": "日本の首都はどこ？一言で答えて。",
         "false_refusal": false,
-        "cache_n": 3718,
-        "prompt_ms": 187.65,
+        "cache_n": 3644,
+        "prompt_ms": 185.75,
         "pred": "東京です。"
       }
     ]
   },
   "post_20turn_chat_swa_eviction": {
     "chat_append_prompt_n": 1886,
-    "chat_append_cache_n": 3718,
-    "chat_append_prompt_ms": 2574.92,
-    "total_context_tokens_approx": 5604,
+    "chat_append_cache_n": 3644,
+    "chat_append_prompt_ms": 2545.53,
+    "total_context_tokens_approx": 5530,
     "new_delta_hits": 10,
     "new_delta_n": 10,
     "overwrite_hits": 3,
@@ -144,25 +202,25 @@
         "pred": "ポポ丸改"
       }
     ],
-    "median_prompt_ms": 191.41,
-    "min_cache_n": 5580
+    "median_prompt_ms": 190.45,
+    "min_cache_n": 5506
   },
   "slot_snapshot_restore": {
     "supported": true,
-    "restore_ms": 249.41,
+    "restore_ms": 129.89,
     "response": {
       "id_slot": 0,
       "filename": "myn_base_slot.bin",
-      "n_restored": 3751,
-      "n_read": 300115228,
+      "n_restored": 3677,
+      "n_read": 299469948,
       "timings": {
-        "restore_ms": 247.866
+        "restore_ms": 102.989
       }
     },
-    "post_restore_cache_n": 3718,
-    "post_restore_prompt_ms": 213.13,
+    "post_restore_cache_n": 3644,
+    "post_restore_prompt_ms": 224.08,
     "post_restore_hit": true,
     "post_restore_pred": "黒糖ラテ"
   },
-  "total_elapsed_sec": 76.98
+  "total_elapsed_sec": 69.89
 }

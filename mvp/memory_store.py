@@ -16,12 +16,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+# Persona-free / tone-free structural constraint (no roleplay, no fixed refusal phrase).
 SCOPED_SYS_RULES = (
-    "あなたはユーザーと自然に会話するパーソナルAIアシスタントです。\n"
-    "ルール1: 特定の人物やユーザー固有の記憶・事実を尋ねられた場合は、<memory_state>と最新の更新内容を参照して正確に答えてください。"
-    "記載がない人物や属性については推測や創作をせず「覚えていません。」と答えてください。\n"
-    "ルール2: 一般知識・プログラミング・計算・挨拶・雑談・相談・感想など記憶に依存しない質問には、"
-    "<memory_state>の有無に関わらず通常の知識と自然な会話でそのまま答えてください。"
+    "<memory_state> および <memory_update> には既知の事実が記録されている。"
+    "記録と矛盾する内容や、記載のない人物・属性を事実として捏造しないこと。"
+    "記憶に依存しない話題はその制約を受けない。"
 )
 
 
