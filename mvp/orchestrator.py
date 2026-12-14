@@ -6,9 +6,11 @@ import heapq
 import itertools
 import threading
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from enum import IntEnum
 from typing import TypeVar
 
+from mvp.extractor import ExtractionReport, MemoryExtractor
 from mvp.ports import (
     ChatResult,
     LLMGateway,
@@ -86,6 +88,8 @@ class SessionOrchestrator:
       - Defers `DELETE`-triggered Stop-the-World recompilation to idle time (`run_idle_maintenance`).
       - Triggers summarize + Base slot reseed when token usage reaches `soft_token_limit` (default 9,500)
         to prevent context shift from evicting `<memory_state>` at `n_ctx=12288`.
+      - Dispatches asynchronous `MemoryExtractor` (`ADD / DELETE / NONE`) jobs at lowest `BACKGROUND`
+        priority without blocking `chat_turn`.
       - Never injects `internal_logs` into any prompt.
     """
 
@@ -110,6 +114,7 @@ class SessionOrchestrator:
         self.id_slot = id_slot
         self.soft_token_limit = soft_token_limit
         self.scheduler = SingleSlotScheduler()
+        self._bg_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="myn-bg")
 
         self.history: list[dict[str, str]] = []
         self.last_total_tokens: int = 0
@@ -117,6 +122,10 @@ class SessionOrchestrator:
         self.base_prompt_hash: str = ""
         self.reseed_count: int = 0
         self._injected_delta_ids: set[int] = set()
+
+    def close(self) -> None:
+        """Cleanly shut down the background worker pool."""
+        self._bg_executor.shutdown(wait=True)
 
     def _build_base_prompt_and_manifest(self) -> tuple[str, SlotManifest]:
         base_facts = self.repo.list_facts(layer="base", active_only=True)
@@ -271,3 +280,34 @@ class SessionOrchestrator:
     def submit_background_job(self, fn: Callable[[LLMGateway], T]) -> T:
         """Execute a background task (e.g. memory extraction / autonomous thought) at lowest priority."""
         return self.scheduler.run(JobPriority.BACKGROUND, lambda: fn(self.llm))
+
+    def enqueue_extraction(
+        self,
+        user_text: str,
+        assistant_text: str = "",
+        *,
+        restore_base_after: bool = True,
+    ) -> Future[ExtractionReport]:
+        """Asynchronously extract `ADD / DELETE / NONE` at lowest `BACKGROUND` priority.
+
+        On `-np 1`, calling `cache_prompt=False` still reuses slot 0's KV buffer, so
+        `restore_base_after=True` restores the validated Base slot immediately afterward
+        to keep the next user turn's TTFT fast.
+        """
+
+        def _bg_task() -> ExtractionReport:
+            def _locked(gw: LLMGateway) -> ExtractionReport:
+                extractor = MemoryExtractor(self.repo, gw, id_slot=self.id_slot)
+                report = extractor.extract_and_apply(user_text, assistant_text)
+                if restore_base_after and self.base_prompt_hash:
+                    manifest = SlotManifest.from_runtime(
+                        self.fingerprint, prompt_hash=self.base_prompt_hash
+                    )
+                    self.slot_manager.restore_if_valid(
+                        gw, self.slot_filename, manifest, id_slot=self.id_slot
+                    )
+                return report
+
+            return self.submit_background_job(_locked)
+
+        return self._bg_executor.submit(_bg_task)
