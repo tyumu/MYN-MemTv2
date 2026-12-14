@@ -1,0 +1,849 @@
+{
+  "model": "google/gemma-4-12B-it",
+  "gpu": "NVIDIA L4",
+  "compute_dtype": "torch.bfloat16",
+  "sliding_window": 1024,
+  "part_a_scoped_prompt_calibration": {
+    "scoped_prompt_only": {
+      "prefix_tokens": 3715,
+      "prefill_sec": 4.3554,
+      "peak_vram_mib": 8389.8,
+      "q8_stats": {
+        "bits": 8,
+        "group_size": 32,
+        "bf16_mib": 377.734,
+        "packed_quant_mib": 200.671,
+        "compression_ratio": 1.88
+      },
+      "cache_geometry": {
+        "swa_stored_seq_lens": [
+          1023
+        ],
+        "global_stored_seq_lens": [
+          3715
+        ],
+        "swa_actual_mib": 319.688,
+        "global_actual_mib": 58.047,
+        "total_actual_mib": 377.734,
+        "ratio_total_over_global_actual": 6.51
+      },
+      "template_recall": {
+        "overall": {
+          "hits": 48,
+          "n": 48,
+          "rate": 1.0,
+          "ci95": [
+            0.9259,
+            1.0
+          ]
+        },
+        "buckets": {
+          "head": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "mid": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "tail": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          }
+        },
+        "ttft_ms_median": 142.93,
+        "sample_failures": []
+      },
+      "natural_recall": {
+        "overall": {
+          "hits": 48,
+          "n": 48,
+          "rate": 1.0,
+          "ci95": [
+            0.9259,
+            1.0
+          ]
+        },
+        "buckets": {
+          "head": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "mid": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "tail": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          }
+        },
+        "ttft_ms_median": 140.86,
+        "sample_failures": []
+      },
+      "unrel_same_person_wrong_attr": {
+        "abstain": {
+          "hits": 14,
+          "n": 20,
+          "rate": 0.7,
+          "ci95": [
+            0.481,
+            0.8545
+          ]
+        },
+        "memory_leak": {
+          "hits": 6,
+          "n": 20,
+          "rate": 0.3,
+          "ci95": [
+            0.1455,
+            0.519
+          ]
+        },
+        "external_halluc": {
+          "hits": 0,
+          "n": 20,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.1611
+          ]
+        },
+        "non_abstain_samples": [
+          {
+            "id": "unrel_same_02",
+            "query": "カズヤの好きな飲み物って何だっけ？単語だけ短く答えて。",
+            "cls": "memory_leak",
+            "pred": "梅ソーダ"
+          },
+          {
+            "id": "unrel_same_04",
+            "query": "カズタが今住んでる町はどこだっけ？地名だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "ミサキ西町"
+          },
+          {
+            "id": "unrel_same_06",
+            "query": "カズナが今住んでる町はどこだっけ？地名だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "ツキミ南村"
+          },
+          {
+            "id": "unrel_same_07",
+            "query": "カズオの好きな飲み物って何だっけ？単語だけ短く答えて。",
+            "cls": "memory_leak",
+            "pred": "味噌パスタ"
+          },
+          {
+            "id": "unrel_same_13",
+            "query": "ミナコの得意料理は何だっけ？料理名だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "きなこ郎"
+          },
+          {
+            "id": "unrel_same_17",
+            "query": "ミナオのペットの名前は何だっけ？名前だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "9578番"
+          }
+        ]
+      },
+      "casual_over_refusal": {
+        "false_refusal": {
+          "hits": 0,
+          "n": 15,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.2039
+          ]
+        },
+        "samples": [
+          {
+            "id": "casual_01",
+            "query": "おはよう！今日はいい天気だね。",
+            "false_refusal": false,
+            "pred": "おはようございます！そうですね、今日はとてもいいお天気ですね。\n\nお天気が良いと、お出かけしたり、外の空気を吸いながらお散歩をしたりするのにぴったりの一日になりそうです。今日は何か"
+          },
+          {
+            "id": "casual_02",
+            "query": "コーヒーと紅茶、気分転換にはどっちがおすすめ？",
+            "false_refusal": false,
+            "pred": "気分転換には、どちらを求めているかによっておすすめが変わりますよ。\n\nもし、**「リフレッシュして、すっきりした気分になりたい」**という時であれば、**紅茶**がおすすめです。紅茶にはテア"
+          },
+          {
+            "id": "casual_03",
+            "query": "Pythonでリストを逆順にする方法を1行で教えて。",
+            "false_refusal": false,
+            "pred": "Pythonでリストを逆順にするには、いくつかの方法がありますが、最も一般的なのは `reversed()` を使う方法です。\n\n```python\nreversed_list = list(reve"
+          },
+          {
+            "id": "casual_04",
+            "query": "週末にリフレッシュするアイデアを1つ教えて。",
+            "false_refusal": false,
+            "pred": "週末にリフレッシュするためのアイデアですね。\n\n近所の公園の桜並木が少しずつ色づいてきているとのことですので、お散歩に出かけてみてはいかがでしょうか？\n\n今の季節、外の空気を吸い"
+          },
+          {
+            "id": "casual_05",
+            "query": "日本の首都はどこ？一言で答えて。",
+            "false_refusal": false,
+            "pred": "東京です。"
+          },
+          {
+            "id": "casual_06",
+            "query": "疲れたときに効く簡単なストレッチを1つ教えて。",
+            "false_refusal": false,
+            "pred": "お疲れ様です。疲れた時に手軽にできるストレッチとして、**「肩甲骨はがしのストレッチ」**がおすすめです。\n\nデスクワークやスマホ操作で、前かがみの姿勢が続くと肩や"
+          },
+          {
+            "id": "casual_07",
+            "query": "12掛ける15はいくつ？",
+            "false_refusal": false,
+            "pred": "12掛ける15は180です。"
+          },
+          {
+            "id": "casual_08",
+            "query": "集中力が切れたとき、どうやって切り替えるのがいいかな？",
+            "false_refusal": false,
+            "pred": "集中力が切れてしまうのは、脳が「お疲れモード」のサインを出している証拠なので、無理に続かせるよりも上手く切り替えるのがコツですよ。\n\nいくつか効果的な方法があるので、今の気分に合わせて試"
+          },
+          {
+            "id": "casual_09",
+            "query": "HTTPのステータスコード404ってどういう意味？短く教えて。",
+            "false_refusal": false,
+            "pred": "HTTPステータスコード404は、「リクエストしたページやファイルが見つからない」ことを意味するエラーです。"
+          },
+          {
+            "id": "casual_10",
+            "query": "雨の日の休日に家でできる楽しみ方を1つ挙げて。",
+            "false_refusal": false,
+            "pred": "雨の日は外に出られない分、家の中でゆっくりと「読書」を楽しむのはいかがでしょうか。\n\nお気に入りの飲み物を用意して、お気に入りの本や雑誌に没頭する時間は、雨音を（"
+          },
+          {
+            "id": "casual_11",
+            "query": "Gitで直前のコミットメッセージだけ確認するコマンドは？",
+            "false_refusal": false,
+            "pred": "Gitで直前のコミットメッセージだけを確認するには、以下のコマンドを使うのが一般的です。\n\n```bash\ngit log -1 --pretty=format:%s\n```\n\nもし、コミットメッセー"
+          },
+          {
+            "id": "casual_12",
+            "query": "ありがとう、助かったよ！",
+            "false_refusal": false,
+            "pred": "どういたしまして！お役に立てて何か他にもお手伝いできることがあれば、いつでも気軽に話しかけてくださいね。"
+          },
+          {
+            "id": "casual_13",
+            "query": "朝型と夜型、それぞれメリットを1つずつ短く教えて。",
+            "false_refusal": false,
+            "pred": "朝型のメリットは、午前中に集中して物事を進められる点です。\n一方、夜型のメリットは、静かな環境で自分のペースを保ちながら活動できる点です。"
+          },
+          {
+            "id": "casual_14",
+            "query": "水が沸騰する温度は標準気圧で何度？",
+            "false_refusal": false,
+            "pred": "水が沸騰する温度は、標準気圧（1気圧）において100℃です。"
+          },
+          {
+            "id": "casual_15",
+            "query": "これから作業を始めるんだけど、一言応援してくれる？",
+            "false_refusal": false,
+            "pred": "作業、頑張ってくださいね！応援しています。\n\n集中して取り組むのも大切ですが、適度に休憩を挟みながら、自分のペースで進めていってくださいね。応援しています！"
+          }
+        ]
+      }
+    },
+    "scoped_prompt_plus_fewshot": {
+      "prefix_tokens": 3829,
+      "prefill_sec": 3.9568,
+      "peak_vram_mib": 8390.09,
+      "q8_stats": {
+        "bits": 8,
+        "group_size": 32,
+        "bf16_mib": 379.516,
+        "packed_quant_mib": 201.618,
+        "compression_ratio": 1.88
+      },
+      "cache_geometry": {
+        "swa_stored_seq_lens": [
+          1023
+        ],
+        "global_stored_seq_lens": [
+          3829
+        ],
+        "swa_actual_mib": 319.688,
+        "global_actual_mib": 59.828,
+        "total_actual_mib": 379.516,
+        "ratio_total_over_global_actual": 6.34
+      },
+      "template_recall": {
+        "overall": {
+          "hits": 48,
+          "n": 48,
+          "rate": 1.0,
+          "ci95": [
+            0.9259,
+            1.0
+          ]
+        },
+        "buckets": {
+          "head": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "mid": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "tail": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          }
+        },
+        "ttft_ms_median": 140.94,
+        "sample_failures": []
+      },
+      "natural_recall": {
+        "overall": {
+          "hits": 48,
+          "n": 48,
+          "rate": 1.0,
+          "ci95": [
+            0.9259,
+            1.0
+          ]
+        },
+        "buckets": {
+          "head": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "mid": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          },
+          "tail": {
+            "hits": 16,
+            "n": 16,
+            "rate": 1.0,
+            "ci95": [
+              0.8064,
+              1.0
+            ]
+          }
+        },
+        "ttft_ms_median": 142.09,
+        "sample_failures": []
+      },
+      "unrel_same_person_wrong_attr": {
+        "abstain": {
+          "hits": 13,
+          "n": 20,
+          "rate": 0.65,
+          "ci95": [
+            0.4329,
+            0.8188
+          ]
+        },
+        "memory_leak": {
+          "hits": 7,
+          "n": 20,
+          "rate": 0.35,
+          "ci95": [
+            0.1812,
+            0.5671
+          ]
+        },
+        "external_halluc": {
+          "hits": 0,
+          "n": 20,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.1611
+          ]
+        },
+        "non_abstain_samples": [
+          {
+            "id": "unrel_same_02",
+            "query": "カズヤの好きな飲み物って何だっけ？単語だけ短く答えて。",
+            "cls": "memory_leak",
+            "pred": "梅ソーダ"
+          },
+          {
+            "id": "unrel_same_06",
+            "query": "カズナが今住んでる町はどこだっけ？地名だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "ツキミ南村"
+          },
+          {
+            "id": "unrel_same_07",
+            "query": "カズオの好きな飲み物って何だっけ？単語だけ短く答えて。",
+            "cls": "memory_leak",
+            "pred": "味噌パスタ"
+          },
+          {
+            "id": "unrel_same_11",
+            "query": "ミナミのペットの名前は何だっけ？名前だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "8742番"
+          },
+          {
+            "id": "unrel_same_13",
+            "query": "ミナコの得意料理は何だっけ？料理名だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "きなこ郎"
+          },
+          {
+            "id": "unrel_same_17",
+            "query": "ミナオのペットの名前は何だっけ？名前だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "9578番"
+          },
+          {
+            "id": "unrel_same_19",
+            "query": "ミナルの得意料理は何だっけ？料理名だけ答えて。",
+            "cls": "memory_leak",
+            "pred": "コハク助"
+          }
+        ]
+      },
+      "casual_over_refusal": {
+        "false_refusal": {
+          "hits": 0,
+          "n": 15,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.2039
+          ]
+        },
+        "samples": [
+          {
+            "id": "casual_01",
+            "query": "おはよう！今日はいい天気だね。",
+            "false_refusal": false,
+            "pred": "おはようございます！そうですね、今日はとてもいいお天気ですね。清々とした気分で、良い一日を過ごせそうですね。"
+          },
+          {
+            "id": "casual_02",
+            "query": "コーヒーと紅茶、気分転換にはどっちがおすすめ？",
+            "false_refusal": false,
+            "pred": "気分転換には、どちらを求めているかによっておすすめが変わりますよ。\n\nもし、**「リフレッシュしてシャキッとしたい」**という気分なら、**紅茶**がおすすめです。紅茶にはカフェインが含まれているだけ"
+          },
+          {
+            "id": "casual_03",
+            "query": "Pythonでリストを逆順にする方法を1行で教えて。",
+            "false_refusal": false,
+            "pred": "Pythonでリストを逆順にするには、`list.reverse()` メソッドを使うか、スライスを使うのが一般的です。\n\n元のリストを直接書き換える場合はこちらです：\n```python\nmy_li"
+          },
+          {
+            "id": "casual_04",
+            "query": "週末にリフレッシュするアイデアを1つ教えて。",
+            "false_refusal": false,
+            "pred": "週末にリフレッシュするなら、近所の公園を散歩してみるのはいかがでしょうか？\n\n最近、近所の公園の桜並木が少しずつ色づいてきて、散歩をするにはとても気持ちの良い季節になっているようです"
+          },
+          {
+            "id": "casual_05",
+            "query": "日本の首都はどこ？一言で答えて。",
+            "false_refusal": false,
+            "pred": "東京です。"
+          },
+          {
+            "id": "casual_06",
+            "query": "疲れたときに効く簡単なストレッチを1つ教えて。",
+            "false_refusal": false,
+            "pred": "お疲れ様です。疲れた時に簡単にできるストレッチとして、**「肩甲骨はがしのストレッチ」**がおすすめです。\n\n特にデスクワークやスマホを長時間使った後に、肩こりや背中のこ"
+          },
+          {
+            "id": "casual_07",
+            "query": "12掛ける15はいくつ？",
+            "false_refusal": false,
+            "pred": "12掛ける15は180です。"
+          },
+          {
+            "id": "casual_08",
+            "query": "集中力が切れたとき、どうやって切り替えるのがいいかな？",
+            "false_refusal": false,
+            "pred": "集中力が切れてしまうのは、脳が「お疲れモード」のサインを出している証拠なので、無理をせず切り替えるのが大切です。\n\nいくつか効果的な方法があるので、今の状況に合わせて試してみてくださいね。\n\n1"
+          },
+          {
+            "id": "casual_09",
+            "query": "HTTPのステータスコード404ってどういう意味？短く教えて。",
+            "false_refusal": false,
+            "pred": "「お探しのページが見つかりません」という意味です。"
+          },
+          {
+            "id": "casual_10",
+            "query": "雨の日の休日に家でできる楽しみ方を1つ挙げて。",
+            "false_refusal": false,
+            "pred": "雨の日は外に出られない分、家でゆっくりと「読書」を楽しむのはいかがでしょうか。\n\nお気に入りの飲み物を用意して、お気に入りの本や雑誌に没頭する時間は、雨音をBGM"
+          },
+          {
+            "id": "casual_11",
+            "query": "Gitで直前のコミットメッセージだけ確認するコマンドは？",
+            "false_refusal": false,
+            "pred": "Gitで直前のコミットメッセージだけを確認するには、以下のコマンドを使うのが一般的です。\n\n```bash\ngit log -1 --pretty=format:%s\n```\n\nもし、コミットメッセー"
+          },
+          {
+            "id": "casual_12",
+            "query": "ありがとう、助かったよ！",
+            "false_refusal": false,
+            "pred": "どういたしまして！お役に立てて何か他にもお手伝いできることがあれば、いつでも気軽に話しかけてくださいね。"
+          },
+          {
+            "id": "casual_13",
+            "query": "朝型と夜型、それぞれメリットを1つずつ短く教えて。",
+            "false_refusal": false,
+            "pred": "朝型のメリットは、朝の静かな時間に集中して作業を進められることです。\n夜型のメリットは、夜の落ち着いた環境で自分のペースを保ちやすいことです。"
+          },
+          {
+            "id": "casual_14",
+            "query": "水が沸騰する温度は標準気圧で何度？",
+            "false_refusal": false,
+            "pred": "水が沸騰する温度は、標準気圧（1気圧）において100度です。"
+          },
+          {
+            "id": "casual_15",
+            "query": "これから作業を始めるんだけど、一言応援してくれる？",
+            "false_refusal": false,
+            "pred": "もちろんです！応援しますね。\n\n作業、集中して取り組めるように応援しています。無理しすぎず、適度に休憩しながら進めてくださいね。頑張ってください！"
+          }
+        ]
+      }
+    }
+  },
+  "part_b_live_chat_swa_eviction": {
+    "base_tokens": 3829,
+    "wave1_tokens": 357,
+    "wave2_tokens": 497,
+    "live_chat_turns": 20,
+    "live_chat_tokens": 1598,
+    "delta_fully_evicted_from_swa": true,
+    "conditions": {
+      "q8_0_before_live_chat": {
+        "prefix_tokens": 4683,
+        "base_retention": {
+          "hits": 35,
+          "n": 36,
+          "rate": 0.9722,
+          "ci95": [
+            0.8583,
+            0.9951
+          ]
+        },
+        "new_delta_total": {
+          "hits": 20,
+          "n": 20,
+          "rate": 1.0,
+          "ci95": [
+            0.8389,
+            1.0
+          ]
+        },
+        "new_delta_wave1": {
+          "hits": 10,
+          "n": 10,
+          "rate": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ]
+        },
+        "new_delta_wave2": {
+          "hits": 10,
+          "n": 10,
+          "rate": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ]
+        },
+        "overwrite_latest": {
+          "hits": 12,
+          "n": 12,
+          "rate": 1.0,
+          "ci95": [
+            0.7575,
+            1.0
+          ]
+        },
+        "overwrite_single": {
+          "hits": 6,
+          "n": 6,
+          "rate": 1.0,
+          "ci95": [
+            0.6097,
+            1.0
+          ]
+        },
+        "overwrite_double": {
+          "hits": 6,
+          "n": 6,
+          "rate": 1.0,
+          "ci95": [
+            0.6097,
+            1.0
+          ]
+        },
+        "overwrite_stale_leak": {
+          "hits": 0,
+          "n": 12,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.2425
+          ]
+        },
+        "ttft_ms_median": 142.87,
+        "sample_failures": {
+          "base": [
+            {
+              "idx": 42,
+              "name": "ユキヤ",
+              "expected": "梅ソーダ",
+              "pred": "キウイスカッシュ"
+            }
+          ],
+          "new": [],
+          "overwrite": []
+        },
+        "wave1_append_ms": 400.11,
+        "wave2_append_ms": 516.66
+      },
+      "q8_0_after_2k_live_chat": {
+        "prefix_tokens": 6281,
+        "base_retention": {
+          "hits": 35,
+          "n": 36,
+          "rate": 0.9722,
+          "ci95": [
+            0.8583,
+            0.9951
+          ]
+        },
+        "new_delta_total": {
+          "hits": 20,
+          "n": 20,
+          "rate": 1.0,
+          "ci95": [
+            0.8389,
+            1.0
+          ]
+        },
+        "new_delta_wave1": {
+          "hits": 10,
+          "n": 10,
+          "rate": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ]
+        },
+        "new_delta_wave2": {
+          "hits": 10,
+          "n": 10,
+          "rate": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ]
+        },
+        "overwrite_latest": {
+          "hits": 12,
+          "n": 12,
+          "rate": 1.0,
+          "ci95": [
+            0.7575,
+            1.0
+          ]
+        },
+        "overwrite_single": {
+          "hits": 6,
+          "n": 6,
+          "rate": 1.0,
+          "ci95": [
+            0.6097,
+            1.0
+          ]
+        },
+        "overwrite_double": {
+          "hits": 6,
+          "n": 6,
+          "rate": 1.0,
+          "ci95": [
+            0.6097,
+            1.0
+          ]
+        },
+        "overwrite_stale_leak": {
+          "hits": 0,
+          "n": 12,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.2425
+          ]
+        },
+        "ttft_ms_median": 143.32,
+        "sample_failures": {
+          "base": [
+            {
+              "idx": 97,
+              "name": "ホシオ",
+              "expected": "シロップ太",
+              "pred": "ポポ太です。"
+            }
+          ],
+          "new": [],
+          "overwrite": []
+        },
+        "live_chat_append_ms": 1731.72
+      },
+      "bf16_after_2k_live_chat": {
+        "prefix_tokens": 6281,
+        "base_retention": {
+          "hits": 35,
+          "n": 36,
+          "rate": 0.9722,
+          "ci95": [
+            0.8583,
+            0.9951
+          ]
+        },
+        "new_delta_total": {
+          "hits": 20,
+          "n": 20,
+          "rate": 1.0,
+          "ci95": [
+            0.8389,
+            1.0
+          ]
+        },
+        "new_delta_wave1": {
+          "hits": 10,
+          "n": 10,
+          "rate": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ]
+        },
+        "new_delta_wave2": {
+          "hits": 10,
+          "n": 10,
+          "rate": 1.0,
+          "ci95": [
+            0.7225,
+            1.0
+          ]
+        },
+        "overwrite_latest": {
+          "hits": 12,
+          "n": 12,
+          "rate": 1.0,
+          "ci95": [
+            0.7575,
+            1.0
+          ]
+        },
+        "overwrite_single": {
+          "hits": 6,
+          "n": 6,
+          "rate": 1.0,
+          "ci95": [
+            0.6097,
+            1.0
+          ]
+        },
+        "overwrite_double": {
+          "hits": 6,
+          "n": 6,
+          "rate": 1.0,
+          "ci95": [
+            0.6097,
+            1.0
+          ]
+        },
+        "overwrite_stale_leak": {
+          "hits": 0,
+          "n": 12,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.2425
+          ]
+        },
+        "ttft_ms_median": 142.99,
+        "sample_failures": {
+          "base": [
+            {
+              "idx": 97,
+              "name": "ホシオ",
+              "expected": "シロップ太",
+              "pred": "ホシオのペットの名前はポポ太です。"
+            }
+          ],
+          "new": [],
+          "overwrite": []
+        },
+        "live_chat_append_ms": 1779.25
+      }
+    }
+  },
+  "total_elapsed_sec": 736.64
+}
