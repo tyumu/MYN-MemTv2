@@ -1,0 +1,942 @@
+{
+  "model": "google/gemma-4-12B-it",
+  "gpu": "NVIDIA L4",
+  "compute_dtype": "torch.bfloat16",
+  "chunk_size": 512,
+  "per_bucket": 16,
+  "regimes": {
+    "regime_M_noisy_N100": {
+      "n_facts": 100,
+      "prefix_tokens": 3587,
+      "raw_utf8_kib": 15.98,
+      "rag_index_kib": 129.21,
+      "chunked_prefill_sec": 4.4857,
+      "chunked_prefill_peak_vram_mib": 8389.8,
+      "fits_rtx3060_12gb": true,
+      "cache_geometry_bf16": {
+        "swa_stored_seq_lens": [
+          1023
+        ],
+        "global_stored_seq_lens": [
+          3587
+        ],
+        "swa_actual_mib": 319.688,
+        "global_actual_mib": 56.047,
+        "total_actual_mib": 375.734,
+        "ratio_total_over_global_actual": 6.7
+      },
+      "quant_footprint": {
+        "q8_0": {
+          "bits": 8,
+          "group_size": 32,
+          "bf16_mib": 375.734,
+          "packed_quant_mib": 199.609,
+          "compression_ratio": 1.88
+        },
+        "q4_0": {
+          "bits": 4,
+          "group_size": 32,
+          "bf16_mib": 375.734,
+          "packed_quant_mib": 105.675,
+          "compression_ratio": 3.56
+        }
+      },
+      "template_query": {
+        "full48_bf16": {
+          "overall": {
+            "hits": 47,
+            "n": 48,
+            "rate": 0.9792,
+            "ci95": [
+              0.891,
+              0.9963
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 145.38,
+          "sample_failures": [
+            {
+              "bucket": "mid",
+              "idx": 50,
+              "name": "レント",
+              "expected": "ミナモ港市",
+              "pred": "アオバ北町"
+            }
+          ]
+        },
+        "full48_q8_0": {
+          "overall": {
+            "hits": 47,
+            "n": 48,
+            "rate": 0.9792,
+            "ci95": [
+              0.891,
+              0.9963
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 147.16,
+          "sample_failures": [
+            {
+              "bucket": "mid",
+              "idx": 50,
+              "name": "レント",
+              "expected": "ミナモ港市",
+              "pred": "アオバ北町"
+            }
+          ]
+        },
+        "full48_q4_0": {
+          "overall": {
+            "hits": 47,
+            "n": 48,
+            "rate": 0.9792,
+            "ci95": [
+              0.891,
+              0.9963
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 145.68,
+          "sample_failures": [
+            {
+              "bucket": "mid",
+              "idx": 50,
+              "name": "レント",
+              "expected": "ミナモ港市",
+              "pred": "アオバ北町"
+            }
+          ]
+        },
+        "text_rag_k5": {
+          "top_k": 5,
+          "retriever_hit_at_k": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "overall": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 192.81,
+          "prompt_tokens_median": 126.0,
+          "peak_vram_mib": 8653.29,
+          "sample_failures": []
+        },
+        "text_rag_k10": {
+          "top_k": 10,
+          "retriever_hit_at_k": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "overall": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 268.61,
+          "prompt_tokens_median": 202.0,
+          "peak_vram_mib": 8767.06,
+          "sample_failures": []
+        }
+      },
+      "natural_query": {
+        "full48_bf16": {
+          "overall": {
+            "hits": 47,
+            "n": 48,
+            "rate": 0.9792,
+            "ci95": [
+              0.891,
+              0.9963
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 145.19,
+          "sample_failures": [
+            {
+              "bucket": "mid",
+              "idx": 50,
+              "name": "レント",
+              "expected": "ミナモ港市",
+              "pred": "レントが住んでいる町は、アオバ北町だよ。"
+            }
+          ]
+        },
+        "full48_q8_0": {
+          "overall": {
+            "hits": 47,
+            "n": 48,
+            "rate": 0.9792,
+            "ci95": [
+              0.891,
+              0.9963
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 145.44,
+          "sample_failures": [
+            {
+              "bucket": "mid",
+              "idx": 50,
+              "name": "レント",
+              "expected": "ミナモ港市",
+              "pred": "レントが住んでいる町は、アオバ北町だよ。"
+            }
+          ]
+        },
+        "full48_q4_0": {
+          "overall": {
+            "hits": 47,
+            "n": 48,
+            "rate": 0.9792,
+            "ci95": [
+              0.891,
+              0.9963
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 15,
+              "n": 16,
+              "rate": 0.9375,
+              "ci95": [
+                0.7167,
+                0.9889
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 144.74,
+          "sample_failures": [
+            {
+              "bucket": "mid",
+              "idx": 50,
+              "name": "レント",
+              "expected": "ミナモ港市",
+              "pred": "レントが住んでいる町は、アオバ北町だよ。"
+            }
+          ]
+        },
+        "text_rag_k5": {
+          "top_k": 5,
+          "retriever_hit_at_k": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "overall": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 191.7,
+          "prompt_tokens_median": 122.0,
+          "peak_vram_mib": 8646.28,
+          "sample_failures": []
+        },
+        "text_rag_k10": {
+          "top_k": 10,
+          "retriever_hit_at_k": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "overall": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 267.97,
+          "prompt_tokens_median": 198.0,
+          "peak_vram_mib": 8760.42,
+          "sample_failures": []
+        }
+      }
+    },
+    "regime_L_noisy_N200": {
+      "n_facts": 200,
+      "prefix_tokens": 7153,
+      "raw_utf8_kib": 32.05,
+      "rag_index_kib": 259.25,
+      "chunked_prefill_sec": 7.2968,
+      "chunked_prefill_peak_vram_mib": 8809.55,
+      "fits_rtx3060_12gb": true,
+      "cache_geometry_bf16": {
+        "swa_stored_seq_lens": [
+          1023
+        ],
+        "global_stored_seq_lens": [
+          7153
+        ],
+        "swa_actual_mib": 319.688,
+        "global_actual_mib": 111.766,
+        "total_actual_mib": 431.453,
+        "ratio_total_over_global_actual": 3.86
+      },
+      "quant_footprint": {
+        "q8_0": {
+          "bits": 8,
+          "group_size": 32,
+          "bf16_mib": 431.453,
+          "packed_quant_mib": 229.209,
+          "compression_ratio": 1.88
+        },
+        "q4_0": {
+          "bits": 4,
+          "group_size": 32,
+          "bf16_mib": 431.453,
+          "packed_quant_mib": 121.346,
+          "compression_ratio": 3.56
+        }
+      },
+      "template_query": {
+        "full48_bf16": {
+          "overall": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 146.92,
+          "sample_failures": []
+        },
+        "full48_q8_0": {
+          "overall": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 147.38,
+          "sample_failures": []
+        },
+        "full48_q4_0": {
+          "overall": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 146.16,
+          "sample_failures": []
+        },
+        "text_rag_k5": {
+          "top_k": 5,
+          "retriever_hit_at_k": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "overall": {
+            "hits": 48,
+            "n": 48,
+            "rate": 1.0,
+            "ci95": [
+              0.9259,
+              1.0
+            ]
+          },
+          "buckets": {
+            "head": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "mid": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            },
+            "tail": {
+              "hits": 16,
+              "n": 16,
+              "rate": 1.0,
+              "ci95": [
+                0.8064,
+                1.0
+              ]
+            }
+          },
+          "ttft_ms_median": 195.95,
+          "prompt_tokens_median": 126.0,
+          "peak_vram_mib": 8969.88,
+          "sample_failures": []
+        }
+      }
+    }
+  },
+  "multi_overwrite": {
+    "prefix_tokens": 4290,
+    "chunked_prefill_sec": 4.4226,
+    "chunked_prefill_peak_vram_mib": 8826.12,
+    "full48_bf16": {
+      "latest_recall": {
+        "hits": 12,
+        "n": 12,
+        "rate": 1.0,
+        "ci95": [
+          0.7575,
+          1.0
+        ]
+      },
+      "stale_leak": {
+        "hits": 0,
+        "n": 12,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.2425
+        ]
+      },
+      "failures": []
+    },
+    "full48_q8_0": {
+      "latest_recall": {
+        "hits": 12,
+        "n": 12,
+        "rate": 1.0,
+        "ci95": [
+          0.7575,
+          1.0
+        ]
+      },
+      "stale_leak": {
+        "hits": 0,
+        "n": 12,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.2425
+        ]
+      },
+      "failures": []
+    },
+    "full48_q4_0": {
+      "latest_recall": {
+        "hits": 12,
+        "n": 12,
+        "rate": 1.0,
+        "ci95": [
+          0.7575,
+          1.0
+        ]
+      },
+      "stale_leak": {
+        "hits": 0,
+        "n": 12,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.2425
+        ]
+      },
+      "failures": []
+    },
+    "text_rag_k5": {
+      "latest_recall": {
+        "hits": 1,
+        "n": 12,
+        "rate": 0.0833,
+        "ci95": [
+          0.0149,
+          0.3539
+        ]
+      },
+      "stale_leak": {
+        "hits": 11,
+        "n": 12,
+        "rate": 0.9167,
+        "ci95": [
+          0.6461,
+          0.9851
+        ]
+      },
+      "failures": [
+        {
+          "name": "カズヤ",
+          "latest": "新候補B",
+          "pred": "新候補A",
+          "stale": true
+        },
+        {
+          "name": "カズタ",
+          "latest": "新候補B",
+          "pred": "新候補A",
+          "stale": true
+        },
+        {
+          "name": "カズナ",
+          "latest": "ほうじ茶ラテ",
+          "pred": "柚子スカッシュ",
+          "stale": true
+        },
+        {
+          "name": "ソラコ",
+          "latest": "エビチリ",
+          "pred": "カルボナーラ",
+          "stale": true
+        },
+        {
+          "name": "ソラキ",
+          "latest": "新候補B",
+          "pred": "新候補A番",
+          "stale": true
+        },
+        {
+          "name": "ソラオ",
+          "latest": "ルル丸",
+          "pred": "ポポ太",
+          "stale": true
+        },
+        {
+          "name": "ソラル",
+          "latest": "親子丼",
+          "pred": "オムライス",
+          "stale": true
+        },
+        {
+          "name": "アキナ",
+          "latest": "アールグレイ",
+          "pred": "ジンジャーエール",
+          "stale": true
+        },
+        {
+          "name": "アキエ",
+          "latest": "新候補B",
+          "pred": "新候補A",
+          "stale": true
+        },
+        {
+          "name": "ナツト",
+          "latest": "新候補B",
+          "pred": "新候補A",
+          "stale": true
+        },
+        {
+          "name": "ナツコ",
+          "latest": "モカ吉",
+          "pred": "コロン助",
+          "stale": true
+        }
+      ]
+    }
+  },
+  "elapsed_sec": 999.94
+}
