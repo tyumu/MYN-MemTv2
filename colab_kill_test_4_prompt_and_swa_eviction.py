@@ -188,8 +188,25 @@ def main() -> None:
     t0 = time.time()
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
-    dev = torch.device("cuda")
-    compute_dt = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    use_cuda = torch.cuda.is_available()
+    dev = torch.device("cuda" if use_cuda else "cpu")
+    compute_dt = (
+        (torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16)
+        if use_cuda
+        else torch.float32
+    )
+
+    def _sync() -> None:
+        if use_cuda:
+            torch.cuda.synchronize(dev)
+
+    def _reset_vram() -> None:
+        if use_cuda:
+            torch.cuda.empty_cache()
+            torch.cuda.reset_peak_memory_stats(dev)
+
+    def _peak_mib() -> float:
+        return round(torch.cuda.max_memory_allocated(dev) / (1024**2), 2) if use_cuda else 0.0
     bnb = BitsAndBytesConfig(
         load_in_4bit=True,
         bnb_4bit_quant_type="nf4",
@@ -256,12 +273,11 @@ def main() -> None:
 
     @torch.no_grad()
     def chunked_prefill(text: str, chunk_size: int = 512) -> tuple[Any, int, float, float]:
-        torch.cuda.empty_cache()
-        torch.cuda.reset_peak_memory_stats(dev)
+        _reset_vram()
         p_ids = encode_ids(text)
         slen = int(p_ids.shape[1])
         cache = None
-        torch.cuda.synchronize(dev)
+        _sync()
         t_s = time.perf_counter()
         for start in range(0, slen, chunk_size):
             chunk_ids = p_ids[:, start : start + chunk_size]
@@ -272,9 +288,9 @@ def main() -> None:
             )
             cache = out.past_key_values
             del out
-        torch.cuda.synchronize(dev)
+        _sync()
         dt = time.perf_counter() - t_s
-        peak_mib = round(torch.cuda.max_memory_allocated(dev) / (1024**2), 2)
+        peak_mib = _peak_mib()
         return cache, slen, round(dt, 4), peak_mib
 
     @torch.no_grad()
@@ -284,7 +300,7 @@ def main() -> None:
         a_ids = encode_ids(append_text)
         a_len = int(a_ids.shape[1])
         work = clone_cache(base_cache)
-        torch.cuda.synchronize(dev)
+        _sync()
         t_s = time.perf_counter()
         cur = base_len
         for start in range(0, a_len, chunk_size):
@@ -297,7 +313,7 @@ def main() -> None:
             work = out.past_key_values
             cur += c_len
             del out
-        torch.cuda.synchronize(dev)
+        _sync()
         dt_ms = round((time.perf_counter() - t_s) * 1000.0, 2)
         return work, base_len + a_len, dt_ms
 
@@ -312,11 +328,11 @@ def main() -> None:
         work = clone_cache(base_cache)
         cpos = torch.arange(prefix_len, prefix_len + q_len, device=dev, dtype=torch.long)
         gen_toks: list[int] = []
-        torch.cuda.synchronize(dev)
+        _sync()
         t_q = time.perf_counter()
         out = model(input_ids=q_ids, past_key_values=work, cache_position=cpos, use_cache=True)
         next_id = int(out.logits[0, -1].argmax().item())
-        torch.cuda.synchronize(dev)
+        _sync()
         ttft_ms = round((time.perf_counter() - t_q) * 1000.0, 2)
 
         cur_pos = prefix_len + q_len
@@ -346,7 +362,7 @@ def main() -> None:
 
     results: dict[str, Any] = {
         "model": MID,
-        "gpu": torch.cuda.get_device_name(0),
+        "gpu": torch.cuda.get_device_name(0) if use_cuda else "cpu-mock",
         "compute_dtype": str(compute_dt),
         "sliding_window": sliding_window,
         "part_a_scoped_prompt_calibration": {},
@@ -408,7 +424,7 @@ def main() -> None:
 
         print(
             f"\n[KT4-A] === {variant_name}: prefix_len={plen} tok, prefill={psec}s, "
-            f"peak={peak_mib} MiB, q8_kv={q8_stats['quant_mib']} MiB ==="
+            f"peak={peak_mib} MiB, q8_kv={q8_stats['packed_quant_mib']} MiB ==="
         )
 
         tpl_res = eval_stratified_recall(cache_q8, plen, "query")
@@ -488,7 +504,8 @@ def main() -> None:
             saved_base_len = plen
         else:
             del cache_bf16, cache_q8
-            torch.cuda.empty_cache()
+            if use_cuda:
+                torch.cuda.empty_cache()
 
     # =========================================================================
     # Part B: Live-Chat SWA Eviction Test (Base ~3.6k + Delta ~0.8k + 20-Turn Live Chat)
@@ -666,7 +683,8 @@ def main() -> None:
         f"TTFT={res_q8_after['ttft_ms_median']}ms"
     )
     del c_q8_chat
-    torch.cuda.empty_cache()
+    if use_cuda:
+        torch.cuda.empty_cache()
 
     # 3) BF16 Control after 20-turn Live Chat (isolates SWA eviction vs q8_0 quantization)
     c_bf_w1, len_bf_w1, _ = append_text_chunked(
