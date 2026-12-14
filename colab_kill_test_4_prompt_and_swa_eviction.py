@@ -204,7 +204,9 @@ def main() -> None:
     for p in model.parameters():
         p.requires_grad_(False)
 
-    layer_types = resolve_layer_types(model)
+    lm = model.model.language_model if hasattr(model.model, "language_model") else model.model
+    n_layers = len(lm.layers)
+    layer_types = resolve_layer_types(model, n_layers)
     text_cfg = getattr(model.config, "text_config", model.config)
     sliding_window = getattr(text_cfg, "sliding_window", None)
 
