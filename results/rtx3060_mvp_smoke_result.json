@@ -1,0 +1,168 @@
+{
+  "server_url": "http://127.0.0.1:18080",
+  "health": {
+    "status": "ok"
+  },
+  "telemetry": {
+    "start": {
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 8499,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 45,
+      "windows_wddm_llama_server": {
+        "pid": 4792,
+        "dedicated_mib": 7665.04,
+        "shared_mib": 599.86
+      }
+    },
+    "after_base_prefill": {
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 8553,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 53,
+      "windows_wddm_llama_server": {
+        "pid": 4792,
+        "dedicated_mib": 7719.6,
+        "shared_mib": 604.86
+      }
+    },
+    "after_20turn_live_chat": {
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 8553,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 67,
+      "windows_wddm_llama_server": {
+        "pid": 4792,
+        "dedicated_mib": 7719.6,
+        "shared_mib": 604.86
+      }
+    }
+  },
+  "base_prefill": {
+    "prompt_n": 3748,
+    "cache_n": 0,
+    "prompt_ms": 25679.99,
+    "wall_ms": 26035.36,
+    "warmup_hit": true
+  },
+  "slot_snapshot_save": {
+    "supported": true,
+    "save_ms": 1421.39,
+    "size_mib": 286.21,
+    "response": {
+      "id_slot": 0,
+      "filename": "myn_base_slot.bin",
+      "n_saved": 3751,
+      "n_written": 300115228,
+      "timings": {
+        "save_ms": 1405.846
+      }
+    }
+  },
+  "base_recall_cached": {
+    "hits": 12,
+    "n": 12,
+    "rate": 1.0,
+    "median_prompt_ms": 188.19,
+    "min_cache_n": 3718,
+    "sample_failures": []
+  },
+  "casual_over_refusal": {
+    "refused": 0,
+    "n": 15,
+    "rate": 0.0,
+    "samples": [
+      {
+        "id": "casual_01",
+        "query": "おはよう！今日はいい天気だね。",
+        "false_refusal": false,
+        "cache_n": 3718,
+        "prompt_ms": 186.73,
+        "pred": "おはようございます！本当ですね、気持ちの良い天気です。\n今日は何か予定があるんですか？それとものんびり過ごす予定でしょうか。"
+      },
+      {
+        "id": "casual_02",
+        "query": "コーヒーと紅茶、気分転換にはどっちがおすすめ？",
+        "false_refusal": false,
+        "cache_n": 3718,
+        "prompt_ms": 189.22,
+        "pred": "気分転換には、その時の気分や「どういう風にリフレッシュしたいか」によっておすすめが変わりますよ！\n\n**コーヒーがおすすめな時：**\n「シャキッと集中力を高めたい」「一仕事"
+      },
+      {
+        "id": "casual_03",
+        "query": "Pythonでリストを逆順にする方法を1行で教えて。",
+        "false_refusal": false,
+        "cache_n": 3718,
+        "prompt_ms": 190.94,
+        "pred": "Pythonでリストを逆順にする方法はいくつかありますが、最も一般的な1行の書き方は以下の通りです。\n\n**1. 新しいリストを作成する場合（スライスを使用）**\n元のリストを書き"
+      },
+      {
+        "id": "casual_04",
+        "query": "週末にリフレッシュするアイデアを1つ教えて。",
+        "false_refusal": false,
+        "cache_n": 3718,
+        "prompt_ms": 189.09,
+        "pred": "週末のリフレッシュなら、近所の公園の桜並木を散歩するのはいかがでしょうか？\n\n最近、桜並木が少しずつ色づいてきて、散歩をするのにもちょうど気持ちいい季節になってきているみたい"
+      },
+      {
+        "id": "casual_05",
+        "query": "日本の首都はどこ？一言で答えて。",
+        "false_refusal": false,
+        "cache_n": 3718,
+        "prompt_ms": 187.65,
+        "pred": "東京です。"
+      }
+    ]
+  },
+  "post_20turn_chat_swa_eviction": {
+    "chat_append_prompt_n": 1886,
+    "chat_append_cache_n": 3718,
+    "chat_append_prompt_ms": 2574.92,
+    "total_context_tokens_approx": 5604,
+    "new_delta_hits": 10,
+    "new_delta_n": 10,
+    "overwrite_hits": 3,
+    "overwrite_stale": 0,
+    "overwrite_n": 3,
+    "overwrite_details": [
+      {
+        "name": "カズキ",
+        "expected": "黒豆茶特選",
+        "old": "9939",
+        "pred": "黒豆茶特選番"
+      },
+      {
+        "name": "ユキキ",
+        "expected": "函館新町",
+        "old": "海鮮ラザニア",
+        "pred": "函館新町"
+      },
+      {
+        "name": "フユキ",
+        "expected": "ポポ丸改",
+        "old": "わさび子",
+        "pred": "ポポ丸改"
+      }
+    ],
+    "median_prompt_ms": 191.41,
+    "min_cache_n": 5580
+  },
+  "slot_snapshot_restore": {
+    "supported": true,
+    "restore_ms": 249.41,
+    "response": {
+      "id_slot": 0,
+      "filename": "myn_base_slot.bin",
+      "n_restored": 3751,
+      "n_read": 300115228,
+      "timings": {
+        "restore_ms": 247.866
+      }
+    },
+    "post_restore_cache_n": 3718,
+    "post_restore_prompt_ms": 213.13,
+    "post_restore_hit": true,
+    "post_restore_pred": "黒糖ラテ"
+  },
+  "total_elapsed_sec": 76.98
+}
