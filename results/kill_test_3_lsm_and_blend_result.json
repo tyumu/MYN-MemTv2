@@ -1,0 +1,586 @@
+{
+  "model": "google/gemma-4-12B-it",
+  "gpu": "NVIDIA L4",
+  "compute_dtype": "torch.bfloat16",
+  "part_a_lsm_hybrid_update": {
+    "base_n_facts": 100,
+    "base_tokens": 3587,
+    "base_prefill_sec": 4.5881,
+    "base_peak_vram_mib": 8389.8,
+    "wave1_tokens": 336,
+    "wave2_tokens": 475,
+    "quant_stats": {
+      "q8_0": {
+        "bits": 8,
+        "group_size": 32,
+        "bf16_mib": 375.734,
+        "packed_quant_mib": 199.609,
+        "compression_ratio": 1.88
+      },
+      "q4_0": {
+        "bits": 4,
+        "group_size": 32,
+        "bf16_mib": 375.734,
+        "packed_quant_mib": 105.675,
+        "compression_ratio": 3.56
+      }
+    },
+    "modes": {
+      "full48_bf16_base": {
+        "total_tokens": 4398,
+        "wave1_append_ms": 373.12,
+        "wave2_append_ms": 473.55,
+        "speedup_vs_full_prefill": 5.42,
+        "base_retention": {
+          "hits": 35,
+          "n": 36,
+          "rate": 0.9722,
+          "ci95": [
+            0.8583,
+            0.9951
+          ]
+        },
+        "new_delta_recall": {
+          "hits": 20,
+          "n": 20,
+          "rate": 1.0,
+          "ci95": [
+            0.8389,
+            1.0
+          ]
+        },
+        "overwrite_latest": {
+          "hits": 12,
+          "n": 12,
+          "rate": 1.0,
+          "ci95": [
+            0.7575,
+            1.0
+          ]
+        },
+        "overwrite_stale_leak": {
+          "hits": 0,
+          "n": 12,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.2425
+          ]
+        },
+        "ttft_ms_median": 141.94,
+        "base_failures": [
+          {
+            "idx": 42,
+            "name": "ユキヤ",
+            "expected": "梅ソーダ",
+            "pred": "キウイスカッシュ"
+          }
+        ],
+        "new_failures": [],
+        "overwrite_failures": []
+      },
+      "full48_q8_0_base": {
+        "total_tokens": 4398,
+        "wave1_append_ms": 375.98,
+        "wave2_append_ms": 477.02,
+        "speedup_vs_full_prefill": 5.38,
+        "base_retention": {
+          "hits": 35,
+          "n": 36,
+          "rate": 0.9722,
+          "ci95": [
+            0.8583,
+            0.9951
+          ]
+        },
+        "new_delta_recall": {
+          "hits": 20,
+          "n": 20,
+          "rate": 1.0,
+          "ci95": [
+            0.8389,
+            1.0
+          ]
+        },
+        "overwrite_latest": {
+          "hits": 12,
+          "n": 12,
+          "rate": 1.0,
+          "ci95": [
+            0.7575,
+            1.0
+          ]
+        },
+        "overwrite_stale_leak": {
+          "hits": 0,
+          "n": 12,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.2425
+          ]
+        },
+        "ttft_ms_median": 143.56,
+        "base_failures": [
+          {
+            "idx": 42,
+            "name": "ユキヤ",
+            "expected": "梅ソーダ",
+            "pred": "キウイスカッシュ"
+          }
+        ],
+        "new_failures": [],
+        "overwrite_failures": []
+      },
+      "full48_q4_0_base": {
+        "total_tokens": 4398,
+        "wave1_append_ms": 377.86,
+        "wave2_append_ms": 483.09,
+        "speedup_vs_full_prefill": 5.33,
+        "base_retention": {
+          "hits": 34,
+          "n": 36,
+          "rate": 0.9444,
+          "ci95": [
+            0.8186,
+            0.9846
+          ]
+        },
+        "new_delta_recall": {
+          "hits": 20,
+          "n": 20,
+          "rate": 1.0,
+          "ci95": [
+            0.8389,
+            1.0
+          ]
+        },
+        "overwrite_latest": {
+          "hits": 12,
+          "n": 12,
+          "rate": 1.0,
+          "ci95": [
+            0.7575,
+            1.0
+          ]
+        },
+        "overwrite_stale_leak": {
+          "hits": 0,
+          "n": 12,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.2425
+          ]
+        },
+        "ttft_ms_median": 143.59,
+        "base_failures": [
+          {
+            "idx": 42,
+            "name": "ユキヤ",
+            "expected": "梅ソーダ",
+            "pred": "キウイスカッシュ"
+          },
+          {
+            "idx": 50,
+            "name": "レント",
+            "expected": "ミナモ港市",
+            "pred": "アオバ北町"
+          }
+        ],
+        "new_failures": [],
+        "overwrite_failures": []
+      }
+    }
+  },
+  "part_b_coarse_cacheblend": {
+    "n_cassettes": 3,
+    "facts_per_cassette": 15,
+    "total_facts": 45,
+    "anchor_tokens": 4,
+    "cassette_token_lens": [
+      236,
+      234,
+      242
+    ],
+    "oracle_prefill_sec": 0.7138,
+    "modes": {
+      "single_prefill_oracle": {
+        "overall": {
+          "hits": 45,
+          "n": 45,
+          "rate": 1.0,
+          "ci95": [
+            0.9213,
+            1.0
+          ]
+        },
+        "per_cassette": {
+          "cassette_0": {
+            "hits": 15,
+            "n": 15,
+            "rate": 1.0,
+            "ci95": [
+              0.7961,
+              1.0
+            ]
+          },
+          "cassette_1": {
+            "hits": 15,
+            "n": 15,
+            "rate": 1.0,
+            "ci95": [
+              0.7961,
+              1.0
+            ]
+          },
+          "cassette_2": {
+            "hits": 15,
+            "n": 15,
+            "rate": 1.0,
+            "ci95": [
+              0.7961,
+              1.0
+            ]
+          }
+        },
+        "seam_edge_facts": {
+          "hits": 4,
+          "n": 4,
+          "rate": 1.0,
+          "ci95": [
+            0.5101,
+            1.0
+          ]
+        },
+        "sample_failures": [],
+        "assemble_ms": 713.8
+      },
+      "coarse_rope_k0": {
+        "overall": {
+          "hits": 34,
+          "n": 45,
+          "rate": 0.7556,
+          "ci95": [
+            0.6133,
+            0.8576
+          ]
+        },
+        "per_cassette": {
+          "cassette_0": {
+            "hits": 6,
+            "n": 15,
+            "rate": 0.4,
+            "ci95": [
+              0.1982,
+              0.6425
+            ]
+          },
+          "cassette_1": {
+            "hits": 13,
+            "n": 15,
+            "rate": 0.8667,
+            "ci95": [
+              0.6212,
+              0.9626
+            ]
+          },
+          "cassette_2": {
+            "hits": 15,
+            "n": 15,
+            "rate": 1.0,
+            "ci95": [
+              0.7961,
+              1.0
+            ]
+          }
+        },
+        "seam_edge_facts": {
+          "hits": 3,
+          "n": 4,
+          "rate": 0.75,
+          "ci95": [
+            0.3006,
+            0.9544
+          ]
+        },
+        "sample_failures": [
+          {
+            "cassette": 0,
+            "pos_in_c": 0,
+            "name": "カズト",
+            "expected": "白桃ティー",
+            "pred": "ラズベリーラテ"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 1,
+            "name": "カズミ",
+            "expected": "マフィン助",
+            "pred": "わさび太"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 4,
+            "name": "カズタ",
+            "expected": "澄んだ銀河",
+            "pred": "秋のカラス"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 7,
+            "name": "カズオ",
+            "expected": "ミント助",
+            "pred": "マフィン子"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 8,
+            "name": "カズエ",
+            "expected": "ユウナギ西町",
+            "pred": "ユウナギ東市"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 9,
+            "name": "カズル",
+            "expected": "明太パスタ",
+            "pred": "トマトリゾット"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 10,
+            "name": "ミナト",
+            "expected": "緩い月",
+            "pred": "秋の月"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 12,
+            "name": "ミナヤ",
+            "expected": "キウイティー",
+            "pred": "梅ソーダ"
+          }
+        ],
+        "assemble_ms": 142.27
+      },
+      "coarse_cacheblend_k8": {
+        "overall": {
+          "hits": 33,
+          "n": 45,
+          "rate": 0.7333,
+          "ci95": [
+            0.5896,
+            0.8404
+          ]
+        },
+        "per_cassette": {
+          "cassette_0": {
+            "hits": 8,
+            "n": 15,
+            "rate": 0.5333,
+            "ci95": [
+              0.3012,
+              0.7519
+            ]
+          },
+          "cassette_1": {
+            "hits": 11,
+            "n": 15,
+            "rate": 0.7333,
+            "ci95": [
+              0.4805,
+              0.891
+            ]
+          },
+          "cassette_2": {
+            "hits": 14,
+            "n": 15,
+            "rate": 0.9333,
+            "ci95": [
+              0.7018,
+              0.9881
+            ]
+          }
+        },
+        "seam_edge_facts": {
+          "hits": 2,
+          "n": 4,
+          "rate": 0.5,
+          "ci95": [
+            0.15,
+            0.85
+          ]
+        },
+        "sample_failures": [
+          {
+            "cassette": 0,
+            "pos_in_c": 1,
+            "name": "カズミ",
+            "expected": "マフィン助",
+            "pred": "わさび太"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 4,
+            "name": "カズタ",
+            "expected": "澄んだ銀河",
+            "pred": "秋のカラス"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 8,
+            "name": "カズエ",
+            "expected": "ユウナギ西町",
+            "pred": "ユウナギ東市"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 9,
+            "name": "カズル",
+            "expected": "明太パスタ",
+            "pred": "トマトリゾット"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 10,
+            "name": "ミナト",
+            "expected": "緩い月",
+            "pred": "秋の月"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 12,
+            "name": "ミナヤ",
+            "expected": "キウイティー",
+            "pred": "梅ソーダ"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 14,
+            "name": "ミナタ",
+            "expected": "ナナセ南村",
+            "pred": "ツキミ南村"
+          },
+          {
+            "cassette": 1,
+            "pos_in_c": 0,
+            "name": "ミナキ",
+            "expected": "海鮮パスタ",
+            "pred": "海田パスタ"
+          }
+        ],
+        "assemble_ms": 451.23
+      },
+      "coarse_cacheblend_k24": {
+        "overall": {
+          "hits": 33,
+          "n": 45,
+          "rate": 0.7333,
+          "ci95": [
+            0.5896,
+            0.8404
+          ]
+        },
+        "per_cassette": {
+          "cassette_0": {
+            "hits": 8,
+            "n": 15,
+            "rate": 0.5333,
+            "ci95": [
+              0.3012,
+              0.7519
+            ]
+          },
+          "cassette_1": {
+            "hits": 11,
+            "n": 15,
+            "rate": 0.7333,
+            "ci95": [
+              0.4805,
+              0.891
+            ]
+          },
+          "cassette_2": {
+            "hits": 14,
+            "n": 15,
+            "rate": 0.9333,
+            "ci95": [
+              0.7018,
+              0.9881
+            ]
+          }
+        },
+        "seam_edge_facts": {
+          "hits": 2,
+          "n": 4,
+          "rate": 0.5,
+          "ci95": [
+            0.15,
+            0.85
+          ]
+        },
+        "sample_failures": [
+          {
+            "cassette": 0,
+            "pos_in_c": 1,
+            "name": "カズミ",
+            "expected": "マフィン助",
+            "pred": "わさび太"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 4,
+            "name": "カズタ",
+            "expected": "澄んだ銀河",
+            "pred": "秋のカラス"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 8,
+            "name": "カズエ",
+            "expected": "ユウナギ西町",
+            "pred": "ユウナギ東市"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 9,
+            "name": "カズル",
+            "expected": "明太パスタ",
+            "pred": "トマトリゾット"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 10,
+            "name": "ミナト",
+            "expected": "緩い月",
+            "pred": "秋の月"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 12,
+            "name": "ミナヤ",
+            "expected": "キウイティー",
+            "pred": "梅ソーダ"
+          },
+          {
+            "cassette": 0,
+            "pos_in_c": 14,
+            "name": "ミナタ",
+            "expected": "ナナセ南村",
+            "pred": "ツキミ南村"
+          },
+          {
+            "cassette": 1,
+            "pos_in_c": 1,
+            "name": "ミナナ",
+            "expected": "澄んだコンパス",
+            "pred": "「秋のカラス」"
+          }
+        ],
+        "assemble_ms": 447.64
+      }
+    }
+  },
+  "elapsed_sec": 392.95
+}
