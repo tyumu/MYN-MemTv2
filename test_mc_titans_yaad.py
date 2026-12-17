@@ -499,3 +499,61 @@ def test_test3_rehearsal_survival_over_mundane():
     assert len(st.capsules) <= 12
     assert any(c.spaced_hits >= 1 for c in st.capsules), "Expected rehearsed capsules to gain spaced_hits"
     assert sum(1 for c in st.capsules if c.vividness >= 0.80) == 4, "Expected all 4 vivid capsules to survive"
+
+
+def test_v1_1_calibrated_priors_norm_cap_and_split_affective_subspace():
+    torch.manual_seed(77)
+    cfg = _small_cfg(use_capsules=True, max_capsules=8)
+    blk = MCTitansYAADBlock(cfg)
+    with torch.no_grad():
+        blk.w_out.weight.copy_(torch.eye(cfg.d_mem) * 20.0)
+
+    # 1. Construct orthonormal basis_v with first 4 rows spanning known affective directions
+    raw_basis = torch.randn(cfg.hidden_size, cfg.d_mem)
+    q_ortho, _ = torch.linalg.qr(raw_basis, mode="reduced")
+    basis_v = q_ortho.t().contiguous()  # [d_mem, hidden_size]
+    happy_vec = basis_v[0]  # unit norm in hidden_size
+    frust_vec = basis_v[1]  # orthogonal unit norm in hidden_size
+
+    mu_k = torch.randn(cfg.d_mem) * 0.2
+    mu_q = torch.randn(cfg.d_mem) * 0.2
+    z_scale = torch.ones(cfg.d_mem) * 1.5
+    blk.set_calibrated_priors(
+        mu_k=mu_k,
+        mu_q=mu_q,
+        mu_bg=0.05,
+        sigma_bg=0.14,
+        basis_v=basis_v,
+        max_res_norm=5.5,
+        aff_dim=4,
+        z_aff_mean=torch.zeros(cfg.d_mem),
+        z_aff_scale=z_scale,
+    )
+
+    # 2. decode_to_residual must strictly enforce ||delta_h||_2 <= max_res_norm even for large inputs
+    huge_r = torch.randn(3, 5, cfg.d_mem) * 50.0
+    dec_h = blk.decode_to_residual(huge_r)
+    max_obs_norm = float(torch.linalg.vector_norm(dec_h, dim=-1).max().item())
+    assert max_obs_norm <= 5.5 + 1e-4, f"Expected norm <= 5.5, got {max_obs_norm}"
+
+    # 3. Split-band encode_v must preserve small affective shift (+2.0) even atop huge (+200.0) neutral text vector
+    huge_neutral_text = basis_v[10] * 200.0
+    v_plus = blk.encode_v((huge_neutral_text + 2.0 * happy_vec).unsqueeze(0))
+    v_minus = blk.encode_v((huge_neutral_text + 2.0 * frust_vec).unsqueeze(0))
+    aff_diff = float(torch.linalg.vector_norm(v_plus[:, :4] - v_minus[:, :4]).item())
+    assert aff_diff > 0.35, f"Expected strong affective separation despite 200-norm text, got {aff_diff:.4f}"
+
+    # 4. N=1 cold-start with calibrated priors must keep unrelated query gate closed (< 0.20)
+    st = blk.init_state()
+    assert st.mu_k_initialized is True
+    assert st.bg_count == 1
+    blk.commit_episode(
+        st,
+        torch.randn(1, 4, cfg.hidden_size),
+        torch.randn(1, 4, cfg.hidden_size),
+        vividness=0.75,
+        force_write=True,
+    )
+    _, info_unrel = blk.forward_read(torch.randn(1, 4, cfg.hidden_size), st, update_rehearsal=False)
+    assert float(info_unrel["gate_max"]) < 0.20, f"Expected N=1 cold-start gate < 0.20, got {info_unrel['gate_max']}"
+

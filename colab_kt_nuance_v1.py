@@ -615,6 +615,7 @@ class Gemma4KTBackbone:
 
         tmpl_sig = inspect.signature(tok.apply_chat_template)
         self.has_thinking = "enable_thinking" in tmpl_sig.parameters
+        self.emb_center: torch.Tensor | None = None
         self.stop_ids = [tok.eos_token_id]
         turn_id = tok.convert_tokens_to_ids("<turn|>")
         if isinstance(turn_id, int) and turn_id >= 0 and turn_id not in self.stop_ids:
@@ -717,6 +718,7 @@ class Gemma4KTBackbone:
         manager: Gemma4MCTitansManager,
         states: dict[int, MCTitansState],
         q_inject_start: int = 0,
+        q_span: tuple[int, int] | None = None,
         update_rehearsal: bool = False,
         t_now: float = 0.0,
         a_now: float = 0.0,
@@ -724,28 +726,49 @@ class Gemma4KTBackbone:
         capture_gate_info: dict[int, dict[str, Any]] | None = None,
         capture_span_out: dict[int, torch.Tensor] | None = None,
     ):
-        h_cache: dict[int, torch.Tensor] = {}
+        pre_cache: dict[int, tuple[torch.Tensor, torch.Tensor]] = {}
         handles = []
 
         def make_pre(idx: int):
-            def _pre(_mod, args_h, kwargs_h):
-                h_cache[idx] = kwargs_h.get("hidden_states", args_h[0] if args_h else None)
+            def _pre(mod, args_h, kwargs_h):
+                h = kwargs_h.get("hidden_states", args_h[0] if args_h else None)
+                q_nope, _, _ = self.compute_backbone_qkv(mod, h)
+                qb_mean = F.normalize(q_nope.float(), p=2, dim=-1, eps=1e-6).mean(dim=2)
+                pre_cache[idx] = (h, qb_mean)
 
             return _pre
 
         def make_layer_post(idx: int):
             def _post(_mod, _args, output):
                 out_t = output[0] if isinstance(output, tuple) else output
-                h_in = h_cache[idx]
-                inj = min(max(0, q_inject_start), out_t.shape[1])
-                if inj < out_t.shape[1]:
-                    h_slice = h_in[:, inj:, :].float()
-                    delta_h, info = manager.forward_layer(
-                        idx, h_slice, states, t_now=t_now, a_now=a_now, update_rehearsal=update_rehearsal
+                h_in, qb_in = pre_cache[idx]
+                seq_len = out_t.shape[1]
+                inj = min(max(0, q_inject_start), seq_len)
+                if inj < seq_len:
+                    if q_span is not None:
+                        qs_eff = min(max(0, q_span[0]), seq_len - 1)
+                        qe_eff = min(max(qs_eff + 1, q_span[1]), seq_len)
+                    else:
+                        qs_eff = max(0, inj - 8)
+                        qe_eff = max(qs_eff + 1, min(inj + 1, seq_len))
+                    # Query memory ONCE over the user query span (never re-query with generated answer tokens)
+                    h_q_turn = h_in[:, qs_eff:qe_eff, :].float().mean(dim=1, keepdim=True)
+                    qb_q_turn = qb_in[:, qs_eff:qe_eff, :].float().mean(dim=1, keepdim=True)
+                    delta_h_turn, info = manager.forward_layer(
+                        idx,
+                        h_q_turn,
+                        states,
+                        t_now=t_now,
+                        a_now=a_now,
+                        update_rehearsal=update_rehearsal,
+                        q_base=qb_q_turn,
                     )
                     if capture_gate_info is not None:
                         capture_gate_info[idx] = info
-                    suffix = out_t[:, inj:, :] + delta_h.to(dtype=out_t.dtype)
+                    suf_len = seq_len - inj
+                    taper = (0.92 ** torch.arange(suf_len, device=out_t.device, dtype=torch.float32)).view(1, -1, 1)
+                    delta_seq = (delta_h_turn.float() * taper).to(dtype=out_t.dtype)
+                    suffix = out_t[:, inj:, :] + delta_seq
                     new_out = torch.cat([out_t[:, :inj, :], suffix], dim=1) if inj > 0 else suffix
                 else:
                     new_out = out_t
@@ -855,32 +878,50 @@ class Gemma4KTBackbone:
     @torch.no_grad()
     def extract_cue_exp_hidden(
         self, cue_text: str, exp_text: str, alpha: dict[str, float] | None = None
-    ) -> tuple[dict[int, torch.Tensor], dict[int, torch.Tensor]]:
+    ) -> tuple[dict[int, torch.Tensor], dict[int, torch.Tensor], dict[int, torch.Tensor], dict[int, torch.Tensor]]:
         msgs = [{"role": "user", "content": cue_text}, {"role": "assistant", "content": exp_text}]
         ids, cs, ce = self.tokenize_with_span(msgs, cue_text, add_gen=False)
         _, es, ee = self.tokenize_with_span(msgs, exp_text, add_gen=False)
         ids_t = torch.tensor([ids], dtype=torch.long, device=self.dev)
-        captured: dict[int, torch.Tensor] = {}
-        handles = []
+        cap_pre: dict[int, torch.Tensor] = {}
+        cap_qb: dict[int, torch.Tensor] = {}
+        cap_kb: dict[int, torch.Tensor] = {}
+        cap_post: dict[int, torch.Tensor] = {}
 
         def make_pre(idx: int):
-            def _pre(_mod, args_h, kwargs_h):
-                captured[idx] = kwargs_h.get("hidden_states", args_h[0] if args_h else None).detach().float()
+            def _pre(mod, args_h, kwargs_h):
+                h = kwargs_h.get("hidden_states", args_h[0] if args_h else None)
+                q_nope, k_nope, _ = self.compute_backbone_qkv(mod, h)
+                cap_pre[idx] = h.detach().float()
+                cap_qb[idx] = F.normalize(q_nope.detach().float(), p=2, dim=-1, eps=1e-6).mean(dim=2)
+                cap_kb[idx] = F.normalize(k_nope.detach().float(), p=2, dim=-1, eps=1e-6).mean(dim=2)
 
             return _pre
 
-        for idx in GLOBAL_LAYERS:
-            handles.append(self.tf_layers[idx].self_attn.register_forward_pre_hook(make_pre(idx), with_kwargs=True))
-        try:
-            with self.steering_context(alpha):
-                self.model(input_ids=ids_t, use_cache=False)
-        finally:
-            for h in handles:
-                h.remove()
+        def make_post(idx: int):
+            def _post(_mod, _args, output):
+                out_t = output[0] if isinstance(output, tuple) else output
+                cap_post[idx] = out_t.detach().float()
 
-        h_cues = {idx: captured[idx][:, cs:ce, :] for idx in GLOBAL_LAYERS}
-        h_exps = {idx: captured[idx][:, es:ee, :] for idx in GLOBAL_LAYERS}
-        return h_cues, h_exps
+            return _post
+
+        # Enter steering_context FIRST so post-layer hooks observe exact steered residual outputs
+        with self.steering_context(alpha):
+            handles = []
+            for idx in GLOBAL_LAYERS:
+                handles.append(self.tf_layers[idx].self_attn.register_forward_pre_hook(make_pre(idx), with_kwargs=True))
+                handles.append(self.tf_layers[idx].register_forward_hook(make_post(idx)))
+            try:
+                self.model(input_ids=ids_t, use_cache=False)
+            finally:
+                for h in handles:
+                    h.remove()
+
+        h_cues = {idx: cap_pre[idx][:, cs:ce, :] for idx in GLOBAL_LAYERS}
+        q_bases_cue = {idx: cap_qb[idx][:, cs:ce, :] for idx in GLOBAL_LAYERS}
+        k_bases_cue = {idx: cap_kb[idx][:, cs:ce, :] for idx in GLOBAL_LAYERS}
+        h_exps = {idx: cap_post[idx][:, es:ee, :] for idx in GLOBAL_LAYERS}
+        return h_cues, h_exps, q_bases_cue, k_bases_cue
 
     @torch.no_grad()
     def extract_cue_exp_b1(
@@ -911,16 +952,22 @@ class Gemma4KTBackbone:
         return captured, (cs, ce)
 
     @torch.no_grad()
-    def extract_query_hidden(self, q_text: str) -> tuple[dict[int, torch.Tensor], dict[int, torch.Tensor], int, int]:
+    def extract_query_hidden(
+        self, q_text: str
+    ) -> tuple[dict[int, torch.Tensor], dict[int, torch.Tensor], dict[int, torch.Tensor], int, int]:
         msgs = [{"role": "user", "content": q_text}]
         ids, qs, qe = self.tokenize_with_span(msgs, q_text, add_gen=True)
         ids_t = torch.tensor([ids], dtype=torch.long, device=self.dev)
         captured: dict[int, torch.Tensor] = {}
+        cap_qb: dict[int, torch.Tensor] = {}
         handles = []
 
         def make_pre(idx: int):
-            def _pre(_mod, args_h, kwargs_h):
-                captured[idx] = kwargs_h.get("hidden_states", args_h[0] if args_h else None).detach().float()
+            def _pre(mod, args_h, kwargs_h):
+                h = kwargs_h.get("hidden_states", args_h[0] if args_h else None)
+                q_nope, _, _ = self.compute_backbone_qkv(mod, h)
+                captured[idx] = h.detach().float()
+                cap_qb[idx] = F.normalize(q_nope.detach().float(), p=2, dim=-1, eps=1e-6).mean(dim=2)
 
             return _pre
 
@@ -933,7 +980,8 @@ class Gemma4KTBackbone:
                 h.remove()
         h_span = {idx: captured[idx][:, qs:qe, :] for idx in GLOBAL_LAYERS}
         h_last = {idx: captured[idx][:, -1:, :] for idx in GLOBAL_LAYERS}
-        return h_span, h_last, qs, qe
+        qb_span = {idx: cap_qb[idx][:, qs:qe, :] for idx in GLOBAL_LAYERS}
+        return h_span, h_last, qb_span, qs, qe
 
     @torch.no_grad()
     def extract_query_b1(self, q_text: str) -> tuple[dict[int, tuple[torch.Tensor, torch.Tensor]], int, int]:
@@ -969,13 +1017,17 @@ class Gemma4KTBackbone:
         hook_fn: Any = None,
     ) -> float:
         msgs = [{"role": "user", "content": q_text}]
-        p_ids, _, qe = self.tokenize_with_span(msgs, q_text, add_gen=True)
+        p_ids, qs, qe = self.tokenize_with_span(msgs, q_text, add_gen=True)
         c_ids = self.tok(cand_text, add_special_tokens=False)["input_ids"]
         if not c_ids:
             return -100.0
         full_ids = torch.tensor([p_ids + c_ids], dtype=torch.long, device=self.dev)
         p_len = len(p_ids)
-        cm = hook_fn(max(0, qe - 1)) if hook_fn is not None else contextlib.nullcontext()
+        if hook_fn is not None:
+            sig = inspect.signature(hook_fn)
+            cm = hook_fn(max(0, p_len - 1), (qs, qe)) if len(sig.parameters) >= 2 else hook_fn(max(0, p_len - 1))
+        else:
+            cm = contextlib.nullcontext()
         with self.steering_context(alpha), cm:
             logits = self.model(input_ids=full_ids, use_cache=False).logits
         pred_logits = logits[0, p_len - 1 : p_len + len(c_ids) - 1, :].float()
@@ -990,16 +1042,26 @@ class Gemma4KTBackbone:
         max_new: int = 44,
         hook_fn: Any = None,
         q_inject_start: int = 0,
+        q_span: tuple[int, int] | None = None,
     ) -> str:
         cur_ids = self.tok(self.render(msgs, add_gen=True), add_special_tokens=False, return_tensors="pt")[
             "input_ids"
         ].to(self.dev)
         gen_toks: list[int] = []
-        cm = hook_fn(q_inject_start) if hook_fn is not None else contextlib.nullcontext()
+        if hook_fn is not None:
+            sig = inspect.signature(hook_fn)
+            cm = hook_fn(q_inject_start, q_span) if len(sig.parameters) >= 2 else hook_fn(q_inject_start)
+        else:
+            cm = contextlib.nullcontext()
         with cm:
             for _ in range(max_new):
                 logits = self.model(input_ids=cur_ids, use_cache=False).logits
-                nxt = logits[:, -1, :].argmax(dim=-1, keepdim=True)
+                step_logits = logits[:, -1, :].float().clone()
+                if gen_toks:
+                    seen = torch.tensor(list(set(gen_toks)), dtype=torch.long, device=self.dev)
+                    sel = step_logits[0, seen]
+                    step_logits[0, seen] = torch.where(sel > 0, sel / 1.08, sel * 1.08)
+                nxt = step_logits.argmax(dim=-1, keepdim=True)
                 tid = int(nxt.item())
                 if tid in self.stop_ids:
                     break
@@ -1008,10 +1070,12 @@ class Gemma4KTBackbone:
         return self.tok.decode(gen_toks, skip_special_tokens=True).strip()
 
     @torch.no_grad()
-    def embed_text(self, text: str) -> torch.Tensor:
+    def embed_text_raw(self, text: str) -> torch.Tensor:
         if not text:
             return torch.zeros(self.hidden_size, device=self.dev, dtype=torch.float32)
         ids = self.tok(text, add_special_tokens=False, return_tensors="pt")["input_ids"].to(self.dev)
+        if ids.numel() == 0:
+            return torch.zeros(self.hidden_size, device=self.dev, dtype=torch.float32)
         layer_idx = GLOBAL_LAYERS[-2]  # Layer 35
         captured: dict[str, torch.Tensor] = {}
 
@@ -1023,8 +1087,16 @@ class Gemma4KTBackbone:
             self.model(input_ids=ids, use_cache=False)
         finally:
             h_mod.remove()
-        emb = captured["h"].mean(dim=(0, 1))
-        return F.normalize(emb, p=2, dim=-1)
+        return captured["h"].mean(dim=(0, 1))
+
+    @torch.no_grad()
+    def embed_text(self, text: str) -> torch.Tensor:
+        raw = self.embed_text_raw(text)
+        if raw.abs().sum().item() == 0.0:
+            return raw
+        if self.emb_center is not None:
+            raw = raw - self.emb_center.to(raw.device)
+        return F.normalize(raw, p=2, dim=-1)
 
     def project_steering_alpha(self, h_diff: dict[int, torch.Tensor]) -> dict[str, float]:
         """Project SPAN hidden difference onto vecs_myn_v2.npz axes in native alpha units."""
@@ -1044,6 +1116,167 @@ class Gemma4KTBackbone:
         }
 
 
+def _refresh_calibrated_priors(
+    manager: Gemma4MCTitansManager,
+    pos_bank: list[dict[str, Any]],
+    neg_bank: list[dict[str, Any]],
+    dev: torch.device,
+) -> None:
+    """Compute exact corpus-wide mu_k_prior, mu_q_prior, and single-prototype (P=1) background stats."""
+    with torch.no_grad():
+        for idx in manager.cfg.target_layers:
+            blk = manager.blocks[str(idx)]
+            k_raws = []
+            q_pos_raws = []
+            for it in pos_bank:
+                hc_m = it["h_cues"][idx].to(dev).mean(dim=1)
+                kb_m = it["kb_cues"][idx].to(dev).mean(dim=1)
+                kb_u = blk._extract_q_anchor(hc_m, q_base=kb_m)
+                k_raws.append(blk.psi_k(kb_u).float().squeeze(0))
+
+                hqp_m = it["h_qs"][idx].to(dev).mean(dim=1)
+                qbp_m = it["qb_qs"][idx].to(dev).mean(dim=1)
+                qbp_u = blk._extract_q_anchor(hqp_m, q_base=qbp_m)
+                q_pos_raws.append(blk.psi_q(qbp_u).float().squeeze(0))
+
+            q_neg_raws = []
+            for n_it in neg_bank:
+                hq_m = n_it["h_qs"][idx].to(dev).mean(dim=1)
+                qb_m = n_it["qb_qs"][idx].to(dev).mean(dim=1)
+                qb_u = blk._extract_q_anchor(hq_m, q_base=qb_m)
+                q_neg_raws.append(blk.psi_q(qb_u).float().squeeze(0))
+
+            mu_k = torch.stack(k_raws, dim=0).mean(dim=0) if k_raws else torch.zeros(blk.d_mem, device=dev)
+            all_q_raws = q_pos_raws + q_neg_raws
+            mu_q = torch.stack(all_q_raws, dim=0).mean(dim=0) if all_q_raws else mu_k.clone()
+
+            k_centered = [F.normalize(kr - mu_k, p=2, dim=-1, eps=blk.cfg.eps) for kr in k_raws]
+            k_all = torch.stack(k_centered, dim=0) if k_centered else torch.zeros(1, blk.d_mem, device=dev)
+            q_negs = [F.normalize(qr - mu_q, p=2, dim=-1, eps=blk.cfg.eps) for qr in q_neg_raws]
+
+            if q_negs and k_all.shape[0] > 0:
+                q_neg_mat = torch.stack(q_negs, dim=0)  # [N_neg, D]
+                sim_mat = q_neg_mat @ k_all.t()  # [N_neg, N_pos]
+                bg_n1 = sim_mat.reshape(-1)
+                mu_bg = float(bg_n1.mean().item())
+                sigma_bg = max(0.05, float(bg_n1.std(unbiased=False).item()))
+            else:
+                mu_bg, sigma_bg = 0.0, 0.15
+            blk.set_calibrated_priors(mu_k=mu_k, mu_q=mu_q, mu_bg=mu_bg, sigma_bg=sigma_bg)
+
+
+def _initialize_subspace_and_priors(
+    manager: Gemma4MCTitansManager,
+    bb: Gemma4KTBackbone,
+    pos_bank: list[dict[str, Any]],
+    neg_bank: list[dict[str, Any]],
+) -> None:
+    """Construct split-band orthonormal basis_v = [Q_aff ; Q_sem] + variance equalization before step 0."""
+    with torch.no_grad():
+        for idx in manager.cfg.target_layers:
+            blk = manager.blocks[str(idx)]
+            he_neut_list = [it["h_exps_neutral"][idx].mean(dim=1).squeeze(0).float().to(bb.dev) for it in pos_bank]
+            mu_exp = (
+                torch.stack(he_neut_list, dim=0).mean(dim=0)
+                if he_neut_list
+                else torch.zeros(bb.hidden_size, device=bb.dev)
+            )
+
+            # 1. Affective band Q_aff: exact steering vectors on this layer + empirical steer_diff
+            aff_cols: list[torch.Tensor] = []
+            for ax_map in bb.steering_raw.values():
+                if idx in ax_map:
+                    v_ax = ax_map[idx].float().to(bb.dev)
+                    if float(torch.linalg.vector_norm(v_ax).item()) > 1e-6:
+                        aff_cols.append(F.normalize(v_ax, p=2, dim=-1))
+            steer_norms: list[float] = []
+            sd_vecs: list[torch.Tensor] = []
+            for it in pos_bank:
+                if it["has_steering"]:
+                    sd = it["steer_diff"][idx].squeeze(0).float().to(bb.dev)
+                    sn = float(torch.linalg.vector_norm(sd).item())
+                    if sn > 1e-5:
+                        steer_norms.append(sn)
+                        sd_vecs.append(sd)
+                        aff_cols.append(F.normalize(sd, p=2, dim=-1))
+
+            max_aff = min(24, max(2, blk.d_mem // 4))
+            if aff_cols:
+                aff_mat = torch.stack(aff_cols, dim=1)  # [H, M_aff]
+                q_a_raw, r_a = torch.linalg.qr(aff_mat, mode="reduced")
+                diag_r = torch.abs(torch.diagonal(r_a))
+                keep_idx = [i for i in range(diag_r.shape[0]) if float(diag_r[i].item()) > 1e-4][:max_aff]
+                q_aff = q_a_raw[:, keep_idx] if keep_idx else torch.zeros(bb.hidden_size, 0, device=bb.dev)
+            else:
+                q_aff = torch.zeros(bb.hidden_size, 0, device=bb.dev)
+            k_aff = int(q_aff.shape[1])
+
+            # 2. Orthogonal semantic band Q_sem via SVD on (I - Q_aff Q_aff^T) projected Teacher deltas + h_exp
+            sem_cols: list[torch.Tensor] = []
+            td_norms: list[float] = []
+            for it in pos_bank:
+                td = it["teacher_delta"][idx].squeeze(0).float().to(bb.dev)
+                tn = float(torch.linalg.vector_norm(td).item())
+                if tn > 1e-5:
+                    td_norms.append(tn)
+                    sem_cols.append(F.normalize(td, p=2, dim=-1))
+            for he_n in he_neut_list:
+                hd = he_n - mu_exp
+                if float(torch.linalg.vector_norm(hd).item()) > 1e-5:
+                    sem_cols.append(F.normalize(hd, p=2, dim=-1))
+
+            if sem_cols:
+                sem_mat = torch.stack(sem_cols, dim=1)
+                if k_aff > 0:
+                    sem_mat = sem_mat - q_aff @ (q_aff.t() @ sem_mat)
+                u_sem, s_vals, _ = torch.linalg.svd(sem_mat, full_matrices=False)
+                valid_sem = [i for i in range(s_vals.shape[0]) if float(s_vals[i].item()) > 1e-4]
+                q_sem = u_sem[:, valid_sem[: max(0, blk.d_mem - k_aff)]]
+            else:
+                q_sem = torch.zeros(bb.hidden_size, 0, device=bb.dev)
+
+            # 3. Complete orthonormal basis to d_mem rows with deterministic fill
+            fill = blk.basis_v.detach().to(device=bb.dev, dtype=torch.float32).t()  # [H, d_mem]
+            parts = [p for p in (q_aff, q_sem, fill) if p.shape[1] > 0]
+            q_ortho, _ = torch.linalg.qr(torch.cat(parts, dim=1), mode="reduced")
+            basis_v = q_ortho[:, : blk.d_mem].t().contiguous()  # [d_mem, H]
+
+            # 4. Calibrate affective band mean/scale so write-time steering (~4 norm) is never swamped by ~200 text norm
+            z_mean_full = torch.zeros(blk.d_mem, device=bb.dev, dtype=torch.float32)
+            z_scale_full = torch.ones(blk.d_mem, device=bb.dev, dtype=torch.float32)
+            if k_aff > 0 and he_neut_list:
+                b_aff = basis_v[:k_aff, :]  # [k_aff, H]
+                neut_mat = torch.stack([he_n - mu_exp for he_n in he_neut_list], dim=0)  # [N, H]
+                z_neut = neut_mat @ b_aff.t()  # [N, k_aff]
+                zm = z_neut.mean(dim=0)
+                n_std = z_neut.std(dim=0, unbiased=False)
+                if sd_vecs:
+                    sd_proj = torch.stack(sd_vecs, dim=0) @ b_aff.t()  # [N_st, k_aff]
+                    sd_rms = torch.sqrt(sd_proj.pow(2).mean(dim=0) + 1e-6)
+                    zs = torch.maximum(1.35 * n_std, 0.90 * sd_rms).clamp_min(0.20)
+                else:
+                    zs = (1.5 * n_std).clamp_min(0.25)
+                z_mean_full[:k_aff] = zm
+                z_scale_full[:k_aff] = zs
+
+            med_td = sorted(td_norms)[len(td_norms) // 2] if td_norms else 8.0
+            med_st = sorted(steer_norms)[len(steer_norms) // 2] if steer_norms else 0.0
+            cap_norm = max(3.5, min(10.5, max(0.35 * med_td, 1.35 * med_st, 5.5)))
+            blk.set_calibrated_priors(
+                mu_k=blk.mu_k_prior,
+                mu_q=blk.mu_q_prior,
+                mu_bg=float(blk.mu_bg_prior.item()),
+                sigma_bg=float(blk.sigma_bg_prior.item()),
+                mu_exp=mu_exp,
+                basis_v=basis_v,
+                max_res_norm=cap_norm,
+                aff_dim=k_aff,
+                z_aff_mean=z_mean_full,
+                z_aff_scale=z_scale_full,
+            )
+    _refresh_calibrated_priors(manager, pos_bank, neg_bank, bb.dev)
+
+
 def run_meta_calibration_gpu(
     manager: Gemma4MCTitansManager,
     bb: Gemma4KTBackbone,
@@ -1051,7 +1284,8 @@ def run_meta_calibration_gpu(
     seed: int = 20261216,
 ) -> dict[str, float]:
     """Pre-extract Teacher/Base features on topic-disjoint episodes and meta-calibrate adapters+gate."""
-    raw_eps = build_meta_calibration_dataset(seed=seed, n_episodes=max(168, steps))
+    n_meta = max(24, steps * 4) if steps < 32 else max(200, steps)
+    raw_eps = build_meta_calibration_dataset(seed=seed, n_episodes=n_meta)
     pos_bank: list[dict[str, Any]] = []
     neg_bank: list[dict[str, Any]] = []
     seen_pos: set[str] = set()
@@ -1068,11 +1302,25 @@ def run_meta_calibration_gpu(
             seen_pos.add(ep.cue_text)
             ep_alpha: dict[str, float] | None = None
             if affective_axes and (len(pos_bank) % 2 == 1):
-                ax = affective_axes[len(pos_bank) % len(affective_axes)]
-                ep_alpha = {ax: round(rng_steer.uniform(1.0, 1.8), 2)}
+                slot = (len(pos_bank) // 2) % 4
+                if slot == 0 and "happy" in bb.steering_raw:
+                    ep_alpha = {"happy": round(rng_steer.uniform(1.3, 1.8), 2)}
+                elif slot == 1 and "frustration" in bb.steering_raw and "lonely" in bb.steering_raw:
+                    ep_alpha = {
+                        "frustration": round(rng_steer.uniform(1.2, 1.6), 2),
+                        "lonely": round(rng_steer.uniform(1.1, 1.5), 2),
+                    }
+                else:
+                    ax = affective_axes[len(pos_bank) % len(affective_axes)]
+                    sgn = 1.0 if slot != 3 else -1.0
+                    ep_alpha = {ax: round(sgn * rng_steer.uniform(1.1, 1.7), 2)}
 
-            h_cues, h_exps = bb.extract_cue_exp_hidden(ep.cue_text, ep.exp_text, alpha=ep_alpha)
-            h_qs, h_ql, _qs, _qe = bb.extract_query_hidden(ep.query_text)
+            h_cues_n, h_exps_n, qb_cues_n, kb_cues_n = bb.extract_cue_exp_hidden(ep.cue_text, ep.exp_text, alpha=None)
+            if ep_alpha is not None:
+                h_cues, h_exps, qb_cues, kb_cues = bb.extract_cue_exp_hidden(ep.cue_text, ep.exp_text, alpha=ep_alpha)
+            else:
+                h_cues, h_exps, qb_cues, kb_cues = h_cues_n, h_exps_n, qb_cues_n, kb_cues_n
+            h_qs, h_ql, qb_qs, qs, qe = bb.extract_query_hidden(ep.query_text)
 
             # Teacher forward (context + query + target_response, with optional affective steering)
             t_msgs = [
@@ -1094,22 +1342,22 @@ def run_meta_calibration_gpu(
 
                 return _post
 
-            for idx in GLOBAL_LAYERS:
-                t_handles.append(bb.tf_layers[idx].register_forward_hook(make_t_post(idx)))
-            try:
-                with torch.no_grad(), bb.steering_context(ep_alpha):
+            with torch.no_grad(), bb.steering_context(ep_alpha):
+                for idx in GLOBAL_LAYERS:
+                    t_handles.append(bb.tf_layers[idx].register_forward_hook(make_t_post(idx)))
+                try:
                     t_out = bb.model(input_ids=t_full, use_cache=False)
-                t_logits_tgt = t_out.logits[0, t_len - 1 : t_len + len(tgt_ids) - 1, :].detach()
-                top_vals, top_idx = torch.topk(t_logits_tgt.float(), k=min(64, t_logits_tgt.shape[-1]), dim=-1)
-                t_top_probs = F.softmax(top_vals, dim=-1).cpu()
-                t_top_idx = top_idx.cpu()
-            finally:
-                for h in t_handles:
-                    h.remove()
+                    t_logits_tgt = t_out.logits[0, t_len - 1 : t_len + len(tgt_ids) - 1, :].detach()
+                    top_vals, top_idx = torch.topk(t_logits_tgt.float(), k=min(64, t_logits_tgt.shape[-1]), dim=-1)
+                    t_top_probs = F.softmax(top_vals, dim=-1).cpu()
+                    t_top_idx = top_idx.cpu()
+                finally:
+                    for h in t_handles:
+                        h.remove()
 
             # Student-Base forward (query + target_response, no memory, alpha=0)
             s_msgs = [{"role": "user", "content": ep.query_text}]
-            s_p_ids, _sqs, sqe = bb.tokenize_with_span(s_msgs, ep.query_text, add_gen=True)
+            s_p_ids, sqs, sqe = bb.tokenize_with_span(s_msgs, ep.query_text, add_gen=True)
             s_full_ids = s_p_ids + tgt_ids
             s_len = len(s_p_ids)
             b_layer_cap: dict[int, torch.Tensor] = {}
@@ -1131,29 +1379,60 @@ def run_meta_calibration_gpu(
                 for h in b_handles:
                     h.remove()
 
+            span_n = max(1, min(16, len(tgt_ids)))
             teacher_delta = {
-                idx: (t_layer_cap[idx][:, 0, :].float() - b_layer_cap[idx][:, 0, :].float()).cpu()
+                idx: (
+                    t_layer_cap[idx][:, :span_n, :].float() - b_layer_cap[idx][:, :span_n, :].float()
+                )
+                .mean(dim=1)
+                .cpu()
                 for idx in GLOBAL_LAYERS
             }
+            steer_diff = {
+                idx: (h_exps[idx].mean(dim=1).float() - h_exps_n[idx].mean(dim=1).float()).cpu()
+                for idx in GLOBAL_LAYERS
+            }
+            direct_steer: dict[int, torch.Tensor] = {}
+            for idx in GLOBAL_LAYERS:
+                ds_v = torch.zeros(1, bb.hidden_size, dtype=torch.float32)
+                if ep_alpha is not None and idx in bb.steering_span:
+                    for ax_k, ax_c in ep_alpha.items():
+                        if ax_k in bb.steering_raw and idx in bb.steering_raw[ax_k]:
+                            ds_v = ds_v + float(ax_c) * bb.steering_raw[ax_k][idx].float().cpu().unsqueeze(0)
+                direct_steer[idx] = ds_v
+
             pos_bank.append(
                 {
                     "ep": ep,
+                    "has_steering": ep_alpha is not None,
                     "h_cues": {k: v.cpu() for k, v in h_cues.items()},
+                    "qb_cues": {k: v.cpu() for k, v in qb_cues.items()},
+                    "kb_cues": {k: v.cpu() for k, v in kb_cues.items()},
                     "h_exps": {k: v.cpu() for k, v in h_exps.items()},
+                    "h_cues_neutral": {k: v.cpu() for k, v in h_cues_n.items()},
+                    "qb_cues_neutral": {k: v.cpu() for k, v in qb_cues_n.items()},
+                    "kb_cues_neutral": {k: v.cpu() for k, v in kb_cues_n.items()},
+                    "h_exps_neutral": {k: v.cpu() for k, v in h_exps_n.items()},
+                    "steer_diff": steer_diff,
+                    "direct_steer": direct_steer,
                     "h_qs": {k: v.cpu() for k, v in h_qs.items()},
                     "h_ql": {k: v.cpu() for k, v in h_ql.items()},
+                    "qb_qs": {k: v.cpu() for k, v in qb_qs.items()},
                     "teacher_delta": teacher_delta,
                     "t_top_probs": t_top_probs,
                     "t_top_idx": t_top_idx,
                     "s_full_ids": s_full_ids,
                     "s_len": s_len,
+                    "sqs": sqs,
                     "sqe": sqe,
+                    "qs": qs,
+                    "qe": qe,
                     "tgt_ids": tgt_ids,
                 }
             )
         elif ep.is_hard_negative and ep.query_text not in seen_neg:
             seen_neg.add(ep.query_text)
-            h_ns, h_nl, _nqs, nqe = bb.extract_query_hidden(ep.query_text)
+            h_ns, h_nl, qb_ns, nqs, nqe = bb.extract_query_hidden(ep.query_text)
             s_p_ids = bb.tok(bb.render([{"role": "user", "content": ep.query_text}], add_gen=True), add_special_tokens=False)[
                 "input_ids"
             ]
@@ -1162,38 +1441,49 @@ def run_meta_calibration_gpu(
                     "ep": ep,
                     "h_qs": {k: v.cpu() for k, v in h_ns.items()},
                     "h_ql": {k: v.cpu() for k, v in h_nl.items()},
+                    "qb_qs": {k: v.cpu() for k, v in qb_ns.items()},
                     "s_p_ids": s_p_ids,
+                    "nqs": nqs,
                     "nqe": nqe,
                 }
             )
 
-    print(f"[Calib] Bank ready: {len(pos_bank)} pos, {len(neg_bank)} hard-neg | running {steps} steps...", flush=True)
-    opt = torch.optim.AdamW(manager.parameters(), lr=1e-3, weight_decay=1e-4)
+    _initialize_subspace_and_priors(manager, bb, pos_bank, neg_bank)
+    total_params = sum(p.numel() for p in manager.parameters())
+    print(
+        f"[Calib] Bank ready: {len(pos_bank)} pos, {len(neg_bank)} hard-neg | "
+        f"params={total_params:,} | running {steps} steps...",
+        flush=True,
+    )
+    opt = torch.optim.AdamW(manager.parameters(), lr=8e-4, weight_decay=1e-4)
     manager.train()
     rng = random.Random(seed)
     losses: list[float] = []
+    last_b_val = 0.0
 
     for step in range(steps):
+        if step > 0 and step % 40 == 0:
+            _refresh_calibrated_priors(manager, pos_bank, neg_bank, bb.dev)
+
         prog = step / max(1, steps - 1)
-        lr_now = 1e-4 + (1e-3 - 1e-4) * 0.5 * (1.0 + math.cos(math.pi * prog))
+        lr_now = 8e-5 + (8e-4 - 8e-5) * 0.5 * (1.0 + math.cos(math.pi * prog))
         for pg in opt.param_groups:
             pg["lr"] = lr_now
 
         b_pos = rng.sample(pos_bank, k=min(8, len(pos_bank)))
-        b_neg = rng.sample(neg_bank, k=min(4, len(neg_bank)))
-        k_occ = (step % len(b_pos)) + 1
+        b_neg = rng.sample(neg_bank, k=min(6, len(neg_bank)))
+        # Explicitly sample k_occ=1 33% of steps so N=1 cold-start (Test 2) is rock-solid
+        k_occ = 1 if (step % 3 == 0) else ((step % len(b_pos)) + 1)
 
         states = manager.init_states(device=bb.dev)
         for item in b_pos[:k_occ]:
             hc = {idx: item["h_cues"][idx].to(bb.dev) for idx in GLOBAL_LAYERS}
             he = {idx: item["h_exps"][idx].to(bb.dev) for idx in GLOBAL_LAYERS}
-            manager.commit_episode(states, hc, he, vividness=item["ep"].vividness, force_write=True)
-
-        for n_item in b_neg:
-            for idx in GLOBAL_LAYERS:
-                blk = manager.blocks[str(idx)]
-                q_bg = blk.project_q(n_item["h_qs"][idx].to(bb.dev), states[idx])
-                blk.update_bg_stats(states[idx], q_bg)
+            qbc = {idx: item["qb_cues"][idx].to(bb.dev) for idx in GLOBAL_LAYERS}
+            kbc = {idx: item["kb_cues"][idx].to(bb.dev) for idx in GLOBAL_LAYERS}
+            manager.commit_episode(
+                states, hc, he, vividness=item["ep"].vividness, force_write=True, q_bases_cue=qbc, k_bases_cue=kbc
+            )
 
         opt.zero_grad()
         phase_a_loss = torch.tensor(0.0, device=bb.dev)
@@ -1201,109 +1491,162 @@ def run_meta_calibration_gpu(
         for idx in GLOBAL_LAYERS:
             blk = manager.blocks[str(idx)]
             st = states[idx]
+            cap_here = float(blk.max_res_norm.item())
 
-            # 1. Paraphrase InfoNCE + Hard-Neg Cosine Separation + Key Isotropy
+            # 1. Pretrained-Anchored Paraphrase InfoNCE + Hard-Neg Cosine Separation
             k_list = []
             qs_list = []
-            ql_list = []
             for item in b_pos:
                 hc_m = item["h_cues"][idx].to(bb.dev).mean(dim=1)
-                k_raw = blk.psi_k(hc_m).float()
-                k_vec = F.normalize(k_raw - st.mu_k_ema.to(k_raw.device), p=2, dim=-1, eps=blk.cfg.eps)
+                kbc_m = item["kb_cues"][idx].to(bb.dev).mean(dim=1)
+                kb_cue_u = blk._extract_q_anchor(hc_m, q_base=kbc_m)
+                k_raw = blk.psi_k(kb_cue_u).float()
+                k_vec = F.normalize(k_raw - blk.mu_k_prior, p=2, dim=-1, eps=blk.cfg.eps)
                 k_list.append(k_vec.squeeze(0))
-                qs_list.append(blk.project_q(item["h_qs"][idx].to(bb.dev).mean(dim=1), st).squeeze(0))
-                ql_list.append(blk.project_q(item["h_ql"][idx].to(bb.dev).squeeze(1), st).squeeze(0))
+
+                hq_m = item["h_qs"][idx].to(bb.dev).mean(dim=1)
+                qbq_m = item["qb_qs"][idx].to(bb.dev).mean(dim=1)
+                qs_list.append(blk.project_q(hq_m, st, q_base=qbq_m).squeeze(0))
 
             k_mat = torch.stack(k_list, dim=0)
             qs_mat = torch.stack(qs_list, dim=0)
-            ql_mat = torch.stack(ql_list, dim=0)
             labels_ce = torch.arange(len(b_pos), device=bb.dev)
-            loss_nce = 0.5 * (
-                F.cross_entropy((qs_mat @ k_mat.T) / 0.07, labels_ce)
-                + F.cross_entropy((ql_mat @ k_mat.T) / 0.07, labels_ce)
-            )
-            qn_list = [blk.project_q(n["h_qs"][idx].to(bb.dev).mean(dim=1), st).squeeze(0) for n in b_neg]
-            qn_mat = torch.stack(qn_list, dim=0)
-            loss_neg_cos = F.relu((qn_mat @ k_mat.T) - 0.10).pow(2).mean()
-            off_diag = (k_mat @ k_mat.T) - torch.eye(len(b_pos), device=bb.dev)
-            loss_iso = 0.1 * off_diag.pow(2).mean()
+            loss_nce = F.cross_entropy((qs_mat @ k_mat.T) / 0.07, labels_ce)
 
-            # 2. Value-Residual Distillation + Affective Pass-Through Regularizer
+            qn_list = [
+                blk.project_q(n["h_qs"][idx].to(bb.dev).mean(dim=1), st, q_base=n["qb_qs"][idx].to(bb.dev).mean(dim=1)).squeeze(0)
+                for n in b_neg
+            ]
+            qn_mat = torch.stack(qn_list, dim=0)
+            loss_neg_cos = F.relu((qn_mat @ k_mat.T) - 0.12).pow(2).mean()
+            off_diag = (k_mat @ k_mat.T) - torch.eye(len(b_pos), device=bb.dev)
+            loss_iso = 0.05 * off_diag.pow(2).mean()
+
+            # 2. Subspace Teacher-Delta & Paired Affective Afterglow Distillation
             val_losses = []
-            pass_losses = []
+            afterglow_losses = []
             gate_pos_logits = []
             gate_neg_logits = []
-            for j, item in enumerate(b_pos[:k_occ]):
+            neg_leak_losses = []
+
+            for item in b_pos[:k_occ]:
                 he_m = item["h_exps"][idx].to(bb.dev).mean(dim=1)
-                v_i = F.normalize(blk.psi_v(he_m).float(), p=2, dim=-1, eps=blk.cfg.eps)
-                td = item["teacher_delta"][idx].to(bb.dev)
-                pred_d = blk.w_out(v_i)
-                val_losses.append(F.mse_loss(pred_d, td))
+                v_i = blk.encode_v(he_m)
+                td_raw = item["teacher_delta"][idx].to(bb.dev)
+                td_norm = float(torch.linalg.vector_norm(td_raw).item())
+                td = td_raw * (min(td_norm, 0.82 * cap_here) / (td_norm + 1e-6))
+                pred_d = blk.decode_to_residual(v_i)
+                val_losses.append(F.smooth_l1_loss(pred_d, td))
 
-                dh_read, _ = blk.forward_read(item["h_ql"][idx].to(bb.dev), st, update_rehearsal=False)
-                val_losses.append(F.mse_loss(dh_read.squeeze(1).float(), td))
+                hq_m = item["h_qs"][idx].to(bb.dev).mean(dim=1, keepdim=True)
+                qbq_m = item["qb_qs"][idx].to(bb.dev).mean(dim=1, keepdim=True)
+                dh_read, _ = blk.forward_read(hq_m, st, update_rehearsal=False, q_base=qbq_m)
+                dh_flat = dh_read.squeeze(1).float()
+                val_losses.append(F.smooth_l1_loss(dh_flat, td))
+                if td_norm > 1e-3:
+                    val_losses.append(0.5 * (1.0 - F.cosine_similarity(dh_flat, td, dim=-1).mean()))
 
-                if j == 0:
-                    u_rand = F.normalize(torch.randn_like(he_m), p=2, dim=-1) * 5.0
-                    v_pert = F.normalize(blk.psi_v(he_m + u_rand).float(), p=2, dim=-1, eps=blk.cfg.eps)
-                    dw = blk.w_out(v_pert) - pred_d
-                    dw_unit = dw / torch.sqrt((dw * dw).sum(dim=-1, keepdim=True) + 1e-4)
-                    u_unit = F.normalize(u_rand, p=2, dim=-1)
-                    pass_losses.append(1.0 - (dw_unit * u_unit).sum(dim=-1).mean())
+                if item["has_steering"]:
+                    sd = item["steer_diff"][idx].to(bb.dev)
+                    ds = item["direct_steer"][idx].to(bb.dev)
+                    tgt_raw = 0.45 * sd + 1.85 * ds
+                    tgt_n = float(torch.linalg.vector_norm(tgt_raw).item())
+                    if tgt_n > 1e-4:
+                        he_n = item["h_exps_neutral"][idx].to(bb.dev).mean(dim=1)
+                        v_n = blk.encode_v(he_n)
+                        pred_diff = blk.decode_to_residual(v_i) - blk.decode_to_residual(v_n)
+                        tgt_sd = tgt_raw * (min(tgt_n, 0.65 * cap_here) / (tgt_n + 1e-6))
+                        afterglow_losses.append(
+                            F.smooth_l1_loss(pred_diff, tgt_sd)
+                            + 0.5 * (1.0 - F.cosine_similarity(pred_diff, tgt_sd, dim=-1).mean())
+                        )
 
-                q_p = blk.project_q(item["h_ql"][idx].to(bb.dev).squeeze(1), st)
+                q_p = blk.project_q(hq_m.squeeze(1), st, q_base=qbq_m.squeeze(1))
                 lam_p, _, _, _ = blk._score_z_and_gate(
                     q_p, st.live_prototypes, st.weights, st.init_weights, st.mu_bg_live, st.sigma_bg_live
                 )
                 gate_pos_logits.append(lam_p.clamp(1e-5, 1.0 - 1e-5).mean())
 
             for item in b_pos[k_occ:]:
-                q_un = blk.project_q(item["h_ql"][idx].to(bb.dev).squeeze(1), st)
+                hq_u = item["h_qs"][idx].to(bb.dev).mean(dim=1)
+                qbq_u = item["qb_qs"][idx].to(bb.dev).mean(dim=1)
+                q_un = blk.project_q(hq_u, st, q_base=qbq_u)
                 lam_un, _, _, _ = blk._score_z_and_gate(
                     q_un, st.live_prototypes, st.weights, st.init_weights, st.mu_bg_live, st.sigma_bg_live
                 )
                 gate_neg_logits.append(lam_un.clamp(1e-5, 1.0 - 1e-5).mean())
+
             for n_item in b_neg:
-                q_ng = blk.project_q(n_item["h_ql"][idx].to(bb.dev).squeeze(1), st)
+                hq_ng = n_item["h_qs"][idx].to(bb.dev).mean(dim=1, keepdim=True)
+                qbq_ng = n_item["qb_qs"][idx].to(bb.dev).mean(dim=1, keepdim=True)
+                q_ng = blk.project_q(hq_ng.squeeze(1), st, q_base=qbq_ng.squeeze(1))
                 lam_ng, _, _, _ = blk._score_z_and_gate(
                     q_ng, st.live_prototypes, st.weights, st.init_weights, st.mu_bg_live, st.sigma_bg_live
                 )
                 gate_neg_logits.append(lam_ng.clamp(1e-5, 1.0 - 1e-5).mean())
+                dh_ng, _ = blk.forward_read(hq_ng, st, update_rehearsal=False, q_base=qbq_ng)
+                neg_leak_losses.append(dh_ng.float().pow(2).mean())
 
             loss_val = torch.stack(val_losses).mean()
-            loss_pass = torch.stack(pass_losses).mean() if pass_losses else torch.tensor(0.0, device=bb.dev)
+            loss_ag = torch.stack(afterglow_losses).mean() if afterglow_losses else torch.tensor(0.0, device=bb.dev)
+            loss_nleak = torch.stack(neg_leak_losses).mean() if neg_leak_losses else torch.tensor(0.0, device=bb.dev)
             gp = torch.nan_to_num(torch.stack(gate_pos_logits), nan=0.5).clamp(1e-5, 1.0 - 1e-5)
             gn = torch.nan_to_num(torch.stack(gate_neg_logits), nan=0.5).clamp(1e-5, 1.0 - 1e-5)
-            loss_gate = F.binary_cross_entropy(gp, torch.ones_like(gp)) + F.binary_cross_entropy(gn, torch.zeros_like(gn))
+            # Weight false-positive gate openings 2.0x to strictly enforce unrelated leak <= 0.15
+            loss_gate = F.binary_cross_entropy(gp, torch.ones_like(gp)) + 2.0 * F.binary_cross_entropy(
+                gn, torch.zeros_like(gn)
+            )
 
-            # Gentle write-gate vividness calibration
             wg_target = torch.tensor(
-                [0.2 + 0.6 * it["ep"].vividness for it in b_pos[:k_occ]], device=bb.dev, dtype=torch.float32
+                [0.25 + 0.65 * it["ep"].vividness for it in b_pos[:k_occ]], device=bb.dev, dtype=torch.float32
             )
             wg_pred = torch.stack(
-                [blk.compute_sparse_write_gate(it["h_cues"][idx].to(bb.dev).mean(dim=1)).squeeze(0) for it in b_pos[:k_occ]]
+                [
+                    blk.compute_sparse_write_gate(
+                        it["h_cues"][idx].to(bb.dev).mean(dim=1),
+                        q_base_cue=it["qb_cues"][idx].to(bb.dev).mean(dim=1),
+                    ).squeeze(0)
+                    for it in b_pos[:k_occ]
+                ]
             )
             loss_wg = F.mse_loss(wg_pred, wg_target)
 
-            phase_a_loss = phase_a_loss + loss_nce + 0.5 * loss_neg_cos + loss_iso + 0.5 * loss_val + 0.2 * loss_pass + loss_gate + 0.1 * loss_wg
+            phase_a_loss = (
+                phase_a_loss
+                + loss_nce
+                + 0.5 * loss_neg_cos
+                + loss_iso
+                + 0.6 * loss_val
+                + 0.8 * loss_ag
+                + loss_gate
+                + 0.2 * loss_nleak
+                + 0.1 * loss_wg
+            )
 
         phase_a_loss = phase_a_loss / len(GLOBAL_LAYERS)
 
-        # Phase B: End-to-End Student LLM KL + LM Loss (every 2 steps for speed)
+        # Phase B: End-to-End Student LLM KL + LM Loss with Query-Span Fixed Hook
         phase_b_loss = torch.tensor(0.0, device=bb.dev)
         if step % 2 == 0:
             tgt_item = b_pos[step % k_occ]
             s_full = torch.tensor([tgt_item["s_full_ids"]], dtype=torch.long, device=bb.dev)
             s_len = tgt_item["s_len"]
             labels = torch.tensor([[-100] * s_len + tgt_item["tgt_ids"]], dtype=torch.long, device=bb.dev)
-            with bb.mc_titans_hooks(manager, states, q_inject_start=max(0, tgt_item["sqe"] - 1), update_rehearsal=False):
+            with bb.mc_titans_hooks(
+                manager,
+                states,
+                q_inject_start=max(0, s_len - 1),
+                q_span=(tgt_item["sqs"], tgt_item["sqe"]),
+                update_rehearsal=False,
+            ):
                 out_s = bb.model(input_ids=s_full, labels=labels, use_cache=False)
             lm_loss = out_s.loss.float()
             s_logits_tgt = out_s.logits[0, s_len - 1 : s_len + len(tgt_item["tgt_ids"]) - 1, :].float()
             s_logp_top = F.log_softmax(s_logits_tgt, dim=-1).gather(-1, tgt_item["t_top_idx"].to(bb.dev))
             t_p = tgt_item["t_top_probs"].to(bb.dev)
             kl_loss = (t_p * (torch.log(t_p.clamp_min(1e-8)) - s_logp_top)).sum(dim=-1).mean()
-            phase_b_loss = 0.25 * lm_loss + 0.5 * kl_loss
+            phase_b_loss = 0.20 * lm_loss + 0.45 * kl_loss
+            last_b_val = float(phase_b_loss.detach().item())
 
         total_loss = phase_a_loss + phase_b_loss
         if not torch.isfinite(total_loss):
@@ -1318,10 +1661,11 @@ def run_meta_calibration_gpu(
         if (step + 1) % 40 == 0 or step == steps - 1:
             print(
                 f"  [Calib {step+1:3d}/{steps}] total={losses[-1]:.4f} "
-                f"(a={float(phase_a_loss.detach()):.3f}, b={float(phase_b_loss.detach()):.3f}) lr={lr_now:.2e}",
+                f"(a={float(phase_a_loss.detach()):.3f}, b={last_b_val:.3f}) lr={lr_now:.2e}",
                 flush=True,
             )
 
+    _refresh_calibrated_priors(manager, pos_bank, neg_bank, bb.dev)
     manager.eval()
     return {"calib_steps": steps, "final_loss": round(losses[-1], 4) if losses else 0.0}
 
@@ -1359,6 +1703,19 @@ def evaluate_b0_gpu(bb: Gemma4KTBackbone) -> tuple[dict[str, Any], dict[str, Any
         b_gen = bb.generate_text([{"role": "user", "content": ep.query_text}], max_new=44)
         oracle_gens.append(o_gen)
         base_gens.append(b_gen)
+
+    # Calibrate whitened sentence embedding center across diverse responses to remove 0.999 cone saturation
+    raw_pool = [
+        bb.embed_text_raw(txt)
+        for txt in (oracle_gens + base_gens + [ep.true_response for ep in t1_eps] + [ep.bland_response for ep in t1_eps])
+        if txt
+    ]
+    if raw_pool:
+        bb.emb_center = torch.stack(raw_pool, dim=0).mean(dim=0)
+
+    for i, ep in enumerate(t1_eps):
+        o_gen = oracle_gens[i]
+        b_gen = base_gens[i]
         ref_emb = F.normalize(0.5 * bb.embed_text(o_gen) + 0.5 * bb.embed_text(ep.true_response), p=2, dim=-1)
         oracle_embs.append(ref_emb)
         base_sims.append(float(F.cosine_similarity(bb.embed_text(b_gen), ref_emb, dim=-1).item()))
@@ -1508,20 +1865,27 @@ def evaluate_mc_titans_gpu(
     t1_eps = build_test1_paraphrase_episodes()
     states1 = manager.init_states(device=bb.dev)
     h_cue_means: list[dict[int, torch.Tensor]] = []
+    qb_cue_means: list[dict[int, torch.Tensor]] = []
+    kb_cue_means: list[dict[int, torch.Tensor]] = []
     for ep in t1_eps:
-        h_cues, h_exps = bb.extract_cue_exp_hidden(ep.cue_text, ep.exp_text)
-        for idx in manager.cfg.target_layers:
-            blk = manager.blocks[str(idx)]
-            if states1[idx].live_prototypes.shape[0] > 0:
-                blk.update_bg_stats(states1[idx], blk.project_q(h_cues[idx], states1[idx]))
-        manager.commit_episode(states1, h_cues, h_exps, vividness=0.65, force_write=True)
+        h_cues, h_exps, qb_cues, kb_cues = bb.extract_cue_exp_hidden(ep.cue_text, ep.exp_text)
+        manager.commit_episode(
+            states1, h_cues, h_exps, vividness=0.65, force_write=True, q_bases_cue=qb_cues, k_bases_cue=kb_cues
+        )
         h_cue_means.append({idx: h_cues[idx].mean(dim=1) for idx in manager.cfg.target_layers})
+        qb_cue_means.append({idx: qb_cues[idx].mean(dim=1) for idx in manager.cfg.target_layers})
+        kb_cue_means.append({idx: kb_cues[idx].mean(dim=1) for idx in manager.cfg.target_layers})
 
     key_vecs: list[torch.Tensor] = []
     q_vecs: list[torch.Tensor] = []
-    for h_cm in h_cue_means:
+    for h_cm, qb_cm, kb_cm in zip(h_cue_means, qb_cue_means, kb_cue_means, strict=True):
         k_mid, _ = manager.blocks[str(mid_layer)].project_kv(
-            h_cm[mid_layer], h_cm[mid_layer], states1[mid_layer], update_ema=False
+            h_cm[mid_layer],
+            h_cm[mid_layer],
+            states1[mid_layer],
+            update_ema=False,
+            q_base_cue=qb_cm[mid_layer],
+            k_base_cue=kb_cm[mid_layer],
         )
         key_vecs.append(k_mid.squeeze(0))
 
@@ -1529,12 +1893,14 @@ def evaluate_mc_titans_gpu(
     nuance_wins = 0
     t1_samples: list[dict[str, Any]] = []
 
-    def make_hook1(q_inj: int):
-        return bb.mc_titans_hooks(manager, states1, q_inject_start=q_inj, update_rehearsal=False)
+    def make_hook1(q_inj: int, q_sp: tuple[int, int] | None = None):
+        return bb.mc_titans_hooks(manager, states1, q_inject_start=q_inj, q_span=q_sp, update_rehearsal=False)
 
     for i, ep in enumerate(t1_eps):
-        h_qs, _h_ql, _qs, qe = bb.extract_query_hidden(ep.query_text)
-        q_mid = manager.blocks[str(mid_layer)].project_q(h_qs[mid_layer].mean(dim=1), states1[mid_layer])
+        h_qs, _h_ql, qb_qs, qs, qe = bb.extract_query_hidden(ep.query_text)
+        q_mid = manager.blocks[str(mid_layer)].project_q(
+            h_qs[mid_layer].mean(dim=1), states1[mid_layer], q_base=qb_qs[mid_layer].mean(dim=1)
+        )
         q_vecs.append(q_mid.squeeze(0))
 
         cands = [ep.true_response] + [t1_eps[j].true_response for j in range(len(t1_eps)) if j != i] + [ep.bland_response]
@@ -1542,7 +1908,14 @@ def evaluate_mc_titans_gpu(
         if int(max(range(len(scores)), key=lambda idx: scores[idx])) == 0:
             choice_hits += 1
 
-        mem_gen = bb.generate_text([{"role": "user", "content": ep.query_text}], max_new=44, hook_fn=make_hook1, q_inject_start=max(0, qe - 1))
+        p_ids_q, _, _ = bb.tokenize_with_span([{"role": "user", "content": ep.query_text}], ep.query_text, add_gen=True)
+        mem_gen = bb.generate_text(
+            [{"role": "user", "content": ep.query_text}],
+            max_new=44,
+            hook_fn=make_hook1,
+            q_inject_start=max(0, len(p_ids_q) - 1),
+            q_span=(qs, qe),
+        )
         sim_mem = float(F.cosine_similarity(bb.embed_text(mem_gen), b0_cache["oracle_embs"][i], dim=-1).item())
         no_copy = ep.cue_text[:10] not in mem_gen
         if sim_mem > b0_cache["base_sims"][i] and no_copy:
@@ -1566,44 +1939,50 @@ def evaluate_mc_titans_gpu(
 
     def run_t2_pair(pair: Test2Pair):
         st_plus = manager.init_states(device=bb.dev)
-        hc_p, he_p = bb.extract_cue_exp_hidden(pair.cue_text, pair.exp_text, alpha=pair.alpha_plus)
-        manager.commit_episode(st_plus, hc_p, he_p, vividness=0.75, force_write=True)
+        hc_p, he_p, qbc_p, kbc_p = bb.extract_cue_exp_hidden(pair.cue_text, pair.exp_text, alpha=pair.alpha_plus)
+        manager.commit_episode(
+            st_plus, hc_p, he_p, vividness=0.75, force_write=True, q_bases_cue=qbc_p, k_bases_cue=kbc_p
+        )
 
         st_minus = manager.init_states(device=bb.dev)
-        hc_m, he_m = bb.extract_cue_exp_hidden(pair.cue_text, pair.exp_text, alpha=pair.alpha_minus)
-        manager.commit_episode(st_minus, hc_m, he_m, vividness=0.75, force_write=True)
+        hc_m, he_m, qbc_m, kbc_m = bb.extract_cue_exp_hidden(pair.cue_text, pair.exp_text, alpha=pair.alpha_minus)
+        manager.commit_episode(
+            st_minus, hc_m, he_m, vividness=0.75, force_write=True, q_bases_cue=qbc_m, k_bases_cue=kbc_m
+        )
 
-        _, _, pqe = bb.tokenize_with_span([{"role": "user", "content": pair.probe_query}], pair.probe_query, add_gen=True)
-        _, _, uqe = bb.tokenize_with_span([{"role": "user", "content": pair.unrelated_query}], pair.unrelated_query, add_gen=True)
+        p_ids, pqs, pqe = bb.tokenize_with_span([{"role": "user", "content": pair.probe_query}], pair.probe_query, add_gen=True)
+        u_ids, uqs, uqe = bb.tokenize_with_span([{"role": "user", "content": pair.unrelated_query}], pair.unrelated_query, add_gen=True)
 
-        p_ids = bb.tok(bb.render([{"role": "user", "content": pair.probe_query}], add_gen=True), add_special_tokens=False)["input_ids"]
-        u_ids = bb.tok(bb.render([{"role": "user", "content": pair.unrelated_query}], add_gen=True), add_special_tokens=False)["input_ids"]
         p_t = torch.tensor([p_ids], dtype=torch.long, device=bb.dev)
         u_t = torch.tensor([u_ids], dtype=torch.long, device=bb.dev)
+        p_inj = max(0, len(p_ids) - 1)
+        u_inj = max(0, len(u_ids) - 1)
 
         span_plus: dict[int, torch.Tensor] = {}
-        with bb.mc_titans_hooks(manager, st_plus, q_inject_start=max(0, pqe - 1), capture_span_out=span_plus):
+        with bb.mc_titans_hooks(manager, st_plus, q_inject_start=p_inj, q_span=(pqs, pqe), capture_span_out=span_plus):
             bb.model(input_ids=p_t, use_cache=False)
 
         span_minus: dict[int, torch.Tensor] = {}
-        with bb.mc_titans_hooks(manager, st_minus, q_inject_start=max(0, pqe - 1), capture_span_out=span_minus):
+        with bb.mc_titans_hooks(manager, st_minus, q_inject_start=p_inj, q_span=(pqs, pqe), capture_span_out=span_minus):
             bb.model(input_ids=p_t, use_cache=False)
 
         span_unrel: dict[int, torch.Tensor] = {}
-        with bb.mc_titans_hooks(manager, st_plus, q_inject_start=max(0, uqe - 1), capture_span_out=span_unrel):
+        with bb.mc_titans_hooks(manager, st_plus, q_inject_start=u_inj, q_span=(uqs, uqe), capture_span_out=span_unrel):
             bb.model(input_ids=u_t, use_cache=False)
 
         gen_plus = bb.generate_text(
             [{"role": "user", "content": pair.probe_query}],
             max_new=36,
-            hook_fn=lambda q_inj: bb.mc_titans_hooks(manager, st_plus, q_inject_start=q_inj),
-            q_inject_start=max(0, pqe - 1),
+            hook_fn=lambda q_inj, q_sp=None: bb.mc_titans_hooks(manager, st_plus, q_inject_start=q_inj, q_span=q_sp),
+            q_inject_start=p_inj,
+            q_span=(pqs, pqe),
         )
         gen_minus = bb.generate_text(
             [{"role": "user", "content": pair.probe_query}],
             max_new=36,
-            hook_fn=lambda q_inj: bb.mc_titans_hooks(manager, st_minus, q_inject_start=q_inj),
-            q_inject_start=max(0, pqe - 1),
+            hook_fn=lambda q_inj, q_sp=None: bb.mc_titans_hooks(manager, st_minus, q_inject_start=q_inj, q_span=q_sp),
+            q_inject_start=p_inj,
+            q_span=(pqs, pqe),
         )
         return span_plus, span_minus, span_unrel, gen_plus, gen_minus
 
@@ -1616,11 +1995,7 @@ def evaluate_mc_titans_gpu(
     t_clock = 0.0
     for ep in t3_eps:
         t_clock = ep.t_write
-        hc, he = bb.extract_cue_exp_hidden(ep.cue_text, ep.exp_text)
-        for idx in manager.cfg.target_layers:
-            blk = manager.blocks[str(idx)]
-            if states3[idx].live_prototypes.shape[0] > 0:
-                blk.update_bg_stats(states3[idx], blk.project_q(hc[idx], states3[idx]))
+        hc, he, qbc, kbc = bb.extract_cue_exp_hidden(ep.cue_text, ep.exp_text)
         manager.commit_episode(
             states3,
             hc,
@@ -1628,26 +2003,42 @@ def evaluate_mc_titans_gpu(
             vividness=ep.vividness,
             t_now=t_clock,
             force_write=(ep.kind in ("vivid", "rehearsed")),
+            q_bases_cue=qbc,
+            k_bases_cue=kbc,
         )
         if ep.index in (11, 26):
             t_reh = t_clock + 0.6
             for reh_ep in [e for e in t3_eps if e.kind == "rehearsed" and e.index <= ep.index]:
-                _, h_rql, _, _ = bb.extract_query_hidden(reh_ep.query_text)
+                h_rqs, _h_rql, qb_rqs, _rqs, _rqe = bb.extract_query_hidden(reh_ep.query_text)
                 for idx in manager.cfg.target_layers:
-                    manager.forward_layer(idx, h_rql[idx], states3, t_now=t_reh, update_rehearsal=True)
+                    manager.forward_layer(
+                        idx,
+                        h_rqs[idx].mean(dim=1, keepdim=True),
+                        states3,
+                        t_now=t_reh,
+                        update_rehearsal=True,
+                        q_base=qb_rqs[idx].mean(dim=1, keepdim=True),
+                    )
 
     t_eval = t_clock + 0.5
     ret_by_kind: dict[str, list[float]] = {"vivid": [], "rehearsed": [], "mundane_early": []}
     pos_gates: list[float] = []
 
-    def make_hook3(q_inj: int):
-        return bb.mc_titans_hooks(manager, states3, q_inject_start=q_inj, update_rehearsal=False, t_now=t_eval)
+    def make_hook3(q_inj: int, q_sp: tuple[int, int] | None = None):
+        return bb.mc_titans_hooks(manager, states3, q_inject_start=q_inj, q_span=q_sp, update_rehearsal=False, t_now=t_eval)
 
     for i, ep in enumerate(t3_eps[:16]):
-        _, h_ql, _, _ = bb.extract_query_hidden(ep.query_text)
+        h_qs, _h_ql, qb_qs, _qs, _qe = bb.extract_query_hidden(ep.query_text)
         gate_vals = []
         for idx in manager.cfg.target_layers:
-            _, info = manager.forward_layer(idx, h_ql[idx], states3, t_now=t_eval, update_rehearsal=False)
+            _, info = manager.forward_layer(
+                idx,
+                h_qs[idx].mean(dim=1, keepdim=True),
+                states3,
+                t_now=t_eval,
+                update_rehearsal=False,
+                q_base=qb_qs[idx].mean(dim=1, keepdim=True),
+            )
             gate_vals.append(float(info["gate_max"]))
         gate_val = sum(gate_vals) / max(1, len(gate_vals))
         if ep.kind in ("vivid", "rehearsed"):
@@ -1660,10 +2051,17 @@ def evaluate_mc_titans_gpu(
 
     neg_gates: list[float] = []
     for u_q in t3_unrel:
-        _, h_uql, _, _ = bb.extract_query_hidden(u_q)
+        h_uqs, _h_uql, qb_uqs, _uqs, _uqe = bb.extract_query_hidden(u_q)
         g_vals = []
         for idx in manager.cfg.target_layers:
-            _, info_u = manager.forward_layer(idx, h_uql[idx], states3, t_now=t_eval, update_rehearsal=False)
+            _, info_u = manager.forward_layer(
+                idx,
+                h_uqs[idx].mean(dim=1, keepdim=True),
+                states3,
+                t_now=t_eval,
+                update_rehearsal=False,
+                q_base=qb_uqs[idx].mean(dim=1, keepdim=True),
+            )
             g_vals.append(float(info_u["gate_max"]))
         neg_gates.append(sum(g_vals) / max(1, len(g_vals)))
 
@@ -1934,9 +2332,25 @@ def run_gpu_pipeline(args: argparse.Namespace) -> dict[str, Any]:
     bb = Gemma4KTBackbone(model, tok, dev, compute_dt, steering_npz=args.steering_npz)
     print(f"[KT-Nuance-v1] Steering source: {bb.steering_source} | span={bb.steering_span}", flush=True)
 
-    cfg_m1 = MCTitansConfig(hidden_size=bb.hidden_size, use_capsules=False, target_layers=GLOBAL_LAYERS)
+    d_mem = bb.head_dim
+    ad_hid = max(16, d_mem // 2)
+    cfg_m1 = MCTitansConfig(
+        hidden_size=bb.hidden_size,
+        d_mem=d_mem,
+        mlp_hidden=d_mem,
+        adapter_hidden=ad_hid,
+        use_capsules=False,
+        target_layers=GLOBAL_LAYERS,
+    )
     cfg_m2 = MCTitansConfig(
-        hidden_size=bb.hidden_size, use_capsules=True, max_capsules=12, tau_cache=0.20, target_layers=GLOBAL_LAYERS
+        hidden_size=bb.hidden_size,
+        d_mem=d_mem,
+        mlp_hidden=d_mem,
+        adapter_hidden=ad_hid,
+        use_capsules=True,
+        max_capsules=12,
+        tau_cache=0.20,
+        target_layers=GLOBAL_LAYERS,
     )
 
     mgr_m1 = Gemma4MCTitansManager(cfg_m1).to(device=dev)
