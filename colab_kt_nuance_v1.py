@@ -1270,8 +1270,8 @@ def run_meta_calibration_gpu(
 
             loss_val = torch.stack(val_losses).mean()
             loss_pass = torch.stack(pass_losses).mean() if pass_losses else torch.tensor(0.0, device=bb.dev)
-            gp = torch.stack(gate_pos_logits)
-            gn = torch.stack(gate_neg_logits)
+            gp = torch.nan_to_num(torch.stack(gate_pos_logits), nan=0.5).clamp(1e-5, 1.0 - 1e-5)
+            gn = torch.nan_to_num(torch.stack(gate_neg_logits), nan=0.5).clamp(1e-5, 1.0 - 1e-5)
             loss_gate = F.binary_cross_entropy(gp, torch.ones_like(gp)) + F.binary_cross_entropy(gn, torch.zeros_like(gn))
 
             # Gentle write-gate vividness calibration

@@ -692,7 +692,7 @@ class MCTitansYAADBlock(nn.Module):
         r_cur = fast_mlp_forward(q, weights, eps=self.cfg.eps)
         r_init = fast_mlp_forward(q, init_weights, eps=self.cfg.eps)
         r_delta = r_cur - r_init
-        delta_r = torch.linalg.vector_norm(r_delta, dim=-1)
+        delta_r = torch.sqrt((r_delta * r_delta).sum(dim=-1) + 1e-12)
 
         feats = torch.stack([z_margin, delta_r, raw_max_cos], dim=-1)
         mlp_dt = self.read_gate_mlp[0].weight.dtype
