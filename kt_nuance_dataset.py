@@ -262,7 +262,7 @@ def build_meta_calibration_dataset(
     rng = random.Random(seed)
     episodes: list[MetaCalibEpisode] = []
     for i in range(n_episodes):
-        cue, exp, para_q, tgt, viv = _META_ITEMS[i % len(_META_ITEMS)]
+        cue, exp, para_q, tgt, viv = _META_ITEMS[(i // 2) % len(_META_ITEMS)]
         is_neg = (i % 2 == 1)
         if is_neg:
             neg_q, neg_resp = _META_HARD_NEGATIVES[(i // 2) % len(_META_HARD_NEGATIVES)]

@@ -1295,7 +1295,11 @@ def run_meta_calibration_gpu(
         opt.step()
         losses.append(float(total_loss.detach().item()))
         if (step + 1) % 40 == 0 or step == steps - 1:
-            print(f"  [Calib {step+1:3d}/{steps}] loss={losses[-1]:.4f} lr={lr_now:.2e}", flush=True)
+            print(
+                f"  [Calib {step+1:3d}/{steps}] total={losses[-1]:.4f} "
+                f"(a={float(phase_a_loss.detach()):.3f}, b={float(phase_b_loss.detach()):.3f}) lr={lr_now:.2e}",
+                flush=True,
+            )
 
     manager.eval()
     return {"calib_steps": steps, "final_loss": round(losses[-1], 4) if losses else 0.0}
@@ -1528,6 +1532,7 @@ def evaluate_mc_titans_gpu(
         r_other = max(1e-4, max(float(sim_mat[i, j].item()) for j in range(len(t1_eps)) if j != i))
         r_ratios.append(r_self / r_other)
 
+    print(f"  [{level_name}] T1 Top1={100.0 * top1_hits / len(t1_eps):.1f}% 10Way={100.0 * choice_hits / len(t1_eps):.1f}% NuanceWin={100.0 * nuance_wins / len(t1_eps):.1f}%", flush=True)
     # --- Test 2: 12 Pairs Afterglow ---
     t2_pairs = build_test2_afterglow_pairs()
 
@@ -1540,8 +1545,8 @@ def evaluate_mc_titans_gpu(
         hc_m, he_m = bb.extract_cue_exp_hidden(pair.cue_text, pair.exp_text, alpha=pair.alpha_minus)
         manager.commit_episode(st_minus, hc_m, he_m, vividness=0.75, force_write=True)
 
-        _, _, _, pqe = bb.tokenize_with_span([{"role": "user", "content": pair.probe_query}], pair.probe_query, add_gen=True)
-        _, _, _, uqe = bb.tokenize_with_span([{"role": "user", "content": pair.unrelated_query}], pair.unrelated_query, add_gen=True)
+        _, _, pqe = bb.tokenize_with_span([{"role": "user", "content": pair.probe_query}], pair.probe_query, add_gen=True)
+        _, _, uqe = bb.tokenize_with_span([{"role": "user", "content": pair.unrelated_query}], pair.unrelated_query, add_gen=True)
 
         p_ids = bb.tok(bb.render([{"role": "user", "content": pair.probe_query}], add_gen=True), add_special_tokens=False)["input_ids"]
         u_ids = bb.tok(bb.render([{"role": "user", "content": pair.unrelated_query}], add_gen=True), add_special_tokens=False)["input_ids"]
@@ -1575,6 +1580,7 @@ def evaluate_mc_titans_gpu(
         return span_plus, span_minus, span_unrel, gen_plus, gen_minus
 
     t2_metrics, t2_samples = _eval_test2_shared(bb, t2_pairs, b0_cache, run_t2_pair)
+    print(f"  [{level_name}] T2 Sign={t2_metrics['afterglow_sign_acc_pct']:.1f}% Tone={t2_metrics['blind_tone_match_pct']:.1f}% Leak={t2_metrics['unrel_alpha_leak']:.3f}", flush=True)
 
     # --- Test 3: 40-Episode Flood + Vivid/Rehearsal Retention + N=40 Gate AUROC ---
     t3_eps, t3_unrel = build_test3_flood_stream(seed=seed)
@@ -1772,8 +1778,8 @@ def evaluate_b1_gpu(
             for idx in GLOBAL_LAYERS:
                 st_minus[idx], _ = memt.blocks[str(idx)].commit(st_minus[idx], *fm[idx])
 
-            _, _, _, pqe = bb.tokenize_with_span([{"role": "user", "content": pair.probe_query}], pair.probe_query, add_gen=True)
-            _, _, _, uqe = bb.tokenize_with_span([{"role": "user", "content": pair.unrelated_query}], pair.unrelated_query, add_gen=True)
+            _, _, pqe = bb.tokenize_with_span([{"role": "user", "content": pair.probe_query}], pair.probe_query, add_gen=True)
+            _, _, uqe = bb.tokenize_with_span([{"role": "user", "content": pair.unrelated_query}], pair.unrelated_query, add_gen=True)
             p_t = torch.tensor([bb.tok(bb.render([{"role": "user", "content": pair.probe_query}], add_gen=True), add_special_tokens=False)["input_ids"]], dtype=torch.long, device=bb.dev)
             u_t = torch.tensor([bb.tok(bb.render([{"role": "user", "content": pair.unrelated_query}], add_gen=True), add_special_tokens=False)["input_ids"]], dtype=torch.long, device=bb.dev)
 
