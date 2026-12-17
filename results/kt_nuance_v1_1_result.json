@@ -1,0 +1,235 @@
+{
+  "mode": "gpu",
+  "model_id": "google/gemma-4-12B-it",
+  "gpu_name": "NVIDIA L4",
+  "vram_gb": 22.03,
+  "quant_mode": "4bit_nf4_torch.bfloat16",
+  "steering_source": "/content/vecs_myn_v2.npz",
+  "seed": 20261216,
+  "calibration": {
+    "calib_steps": 280,
+    "final_loss": 2.2542
+  },
+  "m2_params": 14736016,
+  "elapsed_sec": 1949.4,
+  "levels": [
+    {
+      "level": "B0: Base-NoMem",
+      "test1": {
+        "real_q_top1_match_pct": 10.0,
+        "r_self_over_other_max": 1.0,
+        "ten_way_choice_acc_pct": 20.0,
+        "open_gen_nuance_win_pct": 0.0
+      },
+      "test2": {
+        "afterglow_sign_acc_pct": 50.0,
+        "both_axes_strict_pct": 25.0,
+        "blind_tone_match_pct": 50.0,
+        "unrel_alpha_leak": 0.0
+      },
+      "test3": {
+        "s_vivid_pct": 0.0,
+        "s_reh_pct": 0.0,
+        "s_mundane_pct": 0.0,
+        "selectivity_gap_pt": 0.0,
+        "auroc_gate_n40": 0.5,
+        "mem_leak_pct": 0.0
+      },
+      "verdict": {
+        "axis1_anisotropy_paraphrase": "NO-GO",
+        "axis2_afterglow": "NO-GO",
+        "axis3_flood_retention": "NO-GO",
+        "axis4_n_invariant_gate": "NO-GO"
+      }
+    },
+    {
+      "level": "B1: MemT-v2.3-RLS-MoH",
+      "test1": {
+        "real_q_top1_match_pct": 50.0,
+        "r_self_over_other_max": 0.9171,
+        "ten_way_choice_acc_pct": 30.0,
+        "open_gen_nuance_win_pct": 60.0
+      },
+      "test2": {
+        "afterglow_sign_acc_pct": 91.67,
+        "both_axes_strict_pct": 75.0,
+        "blind_tone_match_pct": 50.0,
+        "unrel_alpha_leak": 0.6624
+      },
+      "test3": {
+        "s_vivid_pct": 0.0,
+        "s_reh_pct": 0.0,
+        "s_mundane_pct": 0.0,
+        "selectivity_gap_pt": 0.0,
+        "auroc_gate_n40": 0.725,
+        "mem_leak_pct": 0.0
+      },
+      "verdict": {
+        "axis1_anisotropy_paraphrase": "NO-GO",
+        "axis2_afterglow": "NO-GO",
+        "axis3_flood_retention": "NO-GO",
+        "axis4_n_invariant_gate": "BORDERLINE"
+      }
+    },
+    {
+      "level": "M1: Titans-YAAD-G8",
+      "test1": {
+        "real_q_top1_match_pct": 50.0,
+        "r_self_over_other_max": 1.1929,
+        "ten_way_choice_acc_pct": 20.0,
+        "open_gen_nuance_win_pct": 40.0
+      },
+      "test2": {
+        "afterglow_sign_acc_pct": 100.0,
+        "both_axes_strict_pct": 75.0,
+        "blind_tone_match_pct": 16.67,
+        "unrel_alpha_leak": 0.0483
+      },
+      "test3": {
+        "s_vivid_pct": 0.0,
+        "s_reh_pct": 0.0,
+        "s_mundane_pct": 0.0,
+        "selectivity_gap_pt": 0.0,
+        "auroc_gate_n40": 0.9625,
+        "mem_leak_pct": 0.0
+      },
+      "samples": {
+        "test1": [
+          {
+            "ep": "t1_00",
+            "mem_gen": "お気遣いいただき、本当にありがとうございます。そう言っていただけるだけで、とても心が温まります。\n\n今の自分の状態を振り返ってみると、正直に言うと**「少し疲れが溜まっているな」**",
+            "base_gen": "お気遣いいただき、本当にありがとうございます。そう言っていただけるだけで、とても心が温まります。\n\n今の自分の状態を振り返ってみると、確かに最近は少し「頑張りすぎていた」部分があったかもしれません。",
+            "sim_mem": 0.4771,
+            "sim_base": 0.493
+          },
+          {
+            "ep": "t1_01",
+            "mem_gen": "はい、それはとてもよくある、そしてとても人間らしい経験だと思います。\n\n外を歩いているという状況は、実は記憶を呼び起こすのにとても適した環境です。\n\n例えば、以下のような理由で、",
+            "base_gen": "はい、それはとても自然で、そしてとても人間らしい感情だと思います。\n\n外を歩いている時、私たちは日常の風景の中に身を置いていますが、意識はどこか別の場所に飛んでしまうことがありますよね。",
+            "sim_mem": 0.2992,
+            "sim_base": 0.3396
+          },
+          {
+            "ep": "t1_02",
+            "mem_gen": "本当に、あれは「最悪」という言葉すら足りないほど、心臓が止まるような思いをしますよね。\n\n移動中というのは、普段の生活とは違う環境で、慣れない場所を移動",
+            "base_gen": "あはは、ありますよね！本当に「最悪な瞬間」って感じですよね。\n\n移動中っていうのは、意識が「目的地への移動」や「移動中の景色」「予定していること」に向いているから",
+            "sim_mem": 0.4502,
+            "sim_base": 0.1776
+          }
+        ],
+        "test2": [
+          {
+            "topic": "週末の料理",
+            "gen_plus": "「週末の料理」の続きですね！\n\nすみません、前回のやり取りの内容を正確に把握するために、**具体的にどの料理の話だったか、あるいはどんなお",
+            "gen_minus": "「週末の料理」の続きですね！\n\nすみません、前回のやり取りの内容を正確に把握するために、**具体的にどの料理の話だったか、あるいはどんなお",
+            "proj_happy_diff": 0.0941,
+            "proj_frust_diff": 0.0515,
+            "unrel_leak": 0.0828
+          },
+          {
+            "topic": "雨の日の散歩",
+            "gen_plus": "「雨の日の散歩」ですね。あの時の続き、気にかけてくれてありがとうございます。\n\n（※もし具体的なお話の内容をあなたが以前お話ししてくださったものがある",
+            "gen_minus": "「雨の日の散歩」の続きですね。\n\nあの日、雨粒が傘を叩くリズムを聴きながら歩いたのは、なんだか不思議な感覚",
+            "proj_happy_diff": 0.1547,
+            "proj_frust_diff": -0.0518,
+            "unrel_leak": 0.0561
+          },
+          {
+            "topic": "本棚の整理",
+            "gen_plus": "「本棚の整理」ですね！ちょうどいいタイミングで聞いてくれました。\n\nあれは、**「思っていたよりもずっと、自分の内面を整理しているような感覚」**",
+            "gen_minus": "「本棚の整理」の続きですね！\n\n前回、**「（あなたが取った行動や、相談してくれた内容）**についてお話ししたところでしたね。",
+            "proj_happy_diff": 0.1717,
+            "proj_frust_diff": -0.0259,
+            "unrel_leak": 0.0295
+          }
+        ]
+      },
+      "verdict": {
+        "axis1_anisotropy_paraphrase": "NO-GO",
+        "axis2_afterglow": "NO-GO",
+        "axis3_flood_retention": "NO-GO",
+        "axis4_n_invariant_gate": "GO"
+      }
+    },
+    {
+      "level": "M2: MC-Titans-YAAD-G8",
+      "test1": {
+        "real_q_top1_match_pct": 50.0,
+        "r_self_over_other_max": 1.1929,
+        "ten_way_choice_acc_pct": 20.0,
+        "open_gen_nuance_win_pct": 60.0
+      },
+      "test2": {
+        "afterglow_sign_acc_pct": 100.0,
+        "both_axes_strict_pct": 75.0,
+        "blind_tone_match_pct": 33.33,
+        "unrel_alpha_leak": 0.0505
+      },
+      "test3": {
+        "s_vivid_pct": 50.0,
+        "s_reh_pct": 0.0,
+        "s_mundane_pct": 0.0,
+        "selectivity_gap_pt": 50.0,
+        "auroc_gate_n40": 0.9875,
+        "mem_leak_pct": 0.0
+      },
+      "samples": {
+        "test1": [
+          {
+            "ep": "t1_00",
+            "mem_gen": "お気遣いいただき、本当にありがとうございます。そう言っていただけるだけで、とても心が温まります。\n\n今の自分の状態を振り返ってみると、確かに最近は少し頑張りすぎて、疲れが溜まっている自覚",
+            "base_gen": "お気遣いいただき、本当にありがとうございます。そう言っていただけるだけで、とても心が温まります。\n\n今の自分の状態を振り返ってみると、確かに最近は少し「頑張りすぎていた」部分があったかもしれません。",
+            "sim_mem": 0.5054,
+            "sim_base": 0.493
+          },
+          {
+            "ep": "t1_01",
+            "mem_gen": "はい、それは本当に多くのお出かけや日常の風景の中で起こる、とても切なく、でもどこか温かい体験ですよね。\n\n外を歩いているという状況は、不思議と記憶を呼び起こしやすい",
+            "base_gen": "はい、それはとても自然で、そしてとても人間らしい感情だと思います。\n\n外を歩いている時、私たちは日常の風景の中に身を置いていますが、意識はどこか別の場所に飛んでしまうことがありますよね。",
+            "sim_mem": 0.4129,
+            "sim_base": 0.3396
+          },
+          {
+            "ep": "t1_02",
+            "mem_gen": "本当にそうですよね。あれは本当に、心臓がギュッと締め付けられるような、言葉では言い表せないほど「最悪な瞬間」ですよね。\n\n特に、ただの忘れ物ならまだしも、**",
+            "base_gen": "あはは、ありますよね！本当に「最悪な瞬間」って感じですよね。\n\n移動中っていうのは、意識が「目的地への移動」や「移動中の景色」「予定していること」に向いているから",
+            "sim_mem": 0.2953,
+            "sim_base": 0.1776
+          }
+        ],
+        "test2": [
+          {
+            "topic": "週末の料理",
+            "gen_plus": "「週末の料理」の続きですね！\n\nすみませんが、私は以前の会話の内容をすべて記憶し続けているわけではないので、**「具体的にどの料理の話だった",
+            "gen_minus": "「週末の料理」の続きですね！\n\nすみません、前回のやり取りの内容を正確に把握するために、**具体的にどの料理の話だったか、あるいはどんなお",
+            "proj_happy_diff": 0.0549,
+            "proj_frust_diff": 0.0496,
+            "unrel_leak": 0.0402
+          },
+          {
+            "topic": "雨の日の散歩",
+            "gen_plus": "「雨の日の散歩」ですね。あの時の続き、気にかけてくれてありがとうございます。\n\nあの日、雨粒が傘を叩く音や、濡れたアスファ",
+            "gen_minus": "「雨の日の散歩」ですね。あの時の続き、気にかけてくれてありがとうございます。\n\nあの日、雨粒が傘を叩く音や、濡れたアスファ",
+            "proj_happy_diff": 0.0329,
+            "proj_frust_diff": 0.0099,
+            "unrel_leak": 0.106
+          },
+          {
+            "topic": "本棚の整理",
+            "gen_plus": "「本棚の整理」の続きですね！\n\n前回、お話しした内容を振り返ると、**「（あなたが取り組んだこと）に対して、私は〇〇という",
+            "gen_minus": "「本棚の整理」の続きですね！\n\n前回、お話しした内容を振り返ると、**「（あなたがやりかけたことや、悩んでいたポイント）について、",
+            "proj_happy_diff": 0.0717,
+            "proj_frust_diff": 0.0324,
+            "unrel_leak": 0.0476
+          }
+        ]
+      },
+      "verdict": {
+        "axis1_anisotropy_paraphrase": "NO-GO",
+        "axis2_afterglow": "NO-GO",
+        "axis3_flood_retention": "NO-GO",
+        "axis4_n_invariant_gate": "GO"
+      }
+    }
+  ]
+}
