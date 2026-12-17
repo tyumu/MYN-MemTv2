@@ -575,6 +575,9 @@ class MCTitansYAADBlock(nn.Module):
             grads, loss_t, mem_surp = self._yaad_grads(
                 state.weights, k_det, v_det, delta=delta_t, init_weights=state.init_weights
             )
+            g_sq = sum((g * g).sum() for g in grads.as_tuple())
+            g_norm = torch.sqrt(g_sq + 1e-12)
+            g_clip = (1.0 / g_norm).clamp(max=1.0)
             new_mom_tensors: list[torch.Tensor] = []
             new_w_tensors: list[torch.Tensor] = []
             new_omega_tensors: list[torch.Tensor] = []
@@ -589,8 +592,9 @@ class MCTitansYAADBlock(nn.Module):
                 state.theta_star.as_tuple(),
                 strict=True,
             ):
+                grad_c = grad * g_clip
                 om_tilde = om / (om + cfg.tau_omega)
-                eff_grad = grad * (1.0 - 0.85 * om_tilde) if v_e < cfg.omega_tag_thr else grad
+                eff_grad = grad_c * (1.0 - 0.85 * om_tilde) if v_e < cfg.omega_tag_thr else grad_c
                 u_next = beta_t * mom - eta_t * eff_grad
                 elastic_pull = (decay_base / max(1, cfg.inner_steps)) * (
                     (1.0 - om_tilde) * theta + om_tilde * (theta - star)
@@ -598,7 +602,7 @@ class MCTitansYAADBlock(nn.Module):
                 theta_next = theta - elastic_pull + u_next
 
                 if is_last and v_e >= cfg.omega_tag_thr:
-                    om_next = cfg.gamma_omega * om + v_e * (grad * grad)
+                    om_next = cfg.gamma_omega * om + v_e * (grad_c * grad_c)
                     star_next = theta_next.detach().clone()
                 else:
                     om_next = om
@@ -664,8 +668,10 @@ class MCTitansYAADBlock(nn.Module):
         cap_w = init_weights.clone()
         for _ in range(steps):
             c_grads, _, _ = self._yaad_grads(cap_w, k, v, delta=delta, init_weights=init_weights)
+            cg_sq = sum((g * g).sum() for g in c_grads.as_tuple())
+            cg_clip = (1.0 / torch.sqrt(cg_sq + 1e-12)).clamp(max=1.0)
             cap_w = FastMLPWeights.from_tuple(
-                tuple(t - cap_eta * g for t, g in zip(cap_w.as_tuple(), c_grads.as_tuple(), strict=True))
+                tuple(t - cap_eta * (g * cg_clip) for t, g in zip(cap_w.as_tuple(), c_grads.as_tuple(), strict=True))
             )
         return cap_w
 
