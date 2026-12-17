@@ -311,12 +311,13 @@ def _make_semi_orthogonal(rows: int, cols: int, seed_offset: int = 0) -> torch.T
 
 
 class ResidualAdapter512(nn.Module):
-    """Compact 2-layer residual MLP in 512-D space preserving pretrained anchor geometry at init."""
+    """Compact bounded 2-layer residual MLP preserving whitened pretrained anchor geometry without overfitting."""
 
-    def __init__(self, d_mem: int, adapter_hidden: int, init_gain: float = 0.04):
+    def __init__(self, d_mem: int, adapter_hidden: int, init_gain: float = 0.04, dropout: float = 0.15):
         super().__init__()
         self.ln = nn.LayerNorm(d_mem)
         self.fc1 = nn.Linear(d_mem, adapter_hidden, bias=True)
+        self.drop = nn.Dropout(dropout)
         self.fc2 = nn.Linear(adapter_hidden, d_mem, bias=True)
         nn.init.kaiming_uniform_(self.fc1.weight, a=math.sqrt(5))
         nn.init.zeros_(self.fc1.bias)
@@ -325,7 +326,8 @@ class ResidualAdapter512(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x_f = x.float()
-        return x_f + self.fc2(F.silu(self.fc1(self.ln(x_f))))
+        delta = self.fc2(self.drop(F.silu(self.fc1(self.ln(x_f)))))
+        return x_f + 0.38 * torch.tanh(delta)
 
 
 class MCTitansYAADBlock(nn.Module):
@@ -338,9 +340,18 @@ class MCTitansYAADBlock(nn.Module):
         self.d_mem = cfg.d_mem
         self.mlp_hidden = cfg.mlp_hidden
 
+        self.d_half = cfg.d_mem // 2
+        self.d_rem = cfg.d_mem - self.d_half
+
         # Fixed orthonormal anchors (populated from Gemma 4 q_proj/k_proj & steering+Teacher SVD on GPU)
         self.register_buffer("q_anchor", _make_semi_orthogonal(cfg.d_mem, cfg.hidden_size, seed_offset=layer_seed * 2 + 1))
         self.register_buffer("basis_v", _make_semi_orthogonal(cfg.d_mem, cfg.hidden_size, seed_offset=layer_seed * 2 + 2))
+        self.register_buffer("h_qk_mean", torch.zeros(cfg.hidden_size, dtype=torch.float32))
+        self.register_buffer("h_qk_basis", _make_semi_orthogonal(self.d_half, cfg.hidden_size, seed_offset=layer_seed * 2 + 3))
+        self.register_buffer("mqa_q_mean", torch.zeros(cfg.d_mem, dtype=torch.float32))
+        self.register_buffer("mqa_k_mean", torch.zeros(cfg.d_mem, dtype=torch.float32))
+        self.register_buffer("mqa_proj", torch.eye(cfg.d_mem, dtype=torch.float32)[: self.d_rem, :].contiguous())
+        self.register_buffer("hybrid_ready", torch.tensor(False, dtype=torch.bool))
         self.register_buffer("mu_q_prior", torch.zeros(cfg.d_mem, dtype=torch.float32))
         self.register_buffer("mu_k_prior", torch.zeros(cfg.d_mem, dtype=torch.float32))
         self.register_buffer("mu_exp_prior", torch.zeros(cfg.hidden_size, dtype=torch.float32))
@@ -458,7 +469,43 @@ class MCTitansYAADBlock(nn.Module):
             write_steps=0,
         )
 
-    def _extract_q_anchor(self, h: torch.Tensor, q_base: torch.Tensor | None = None) -> torch.Tensor:
+    def set_hybrid_qk_whitening(
+        self,
+        h_mean: torch.Tensor,
+        h_basis: torch.Tensor,
+        mqa_q_mean: torch.Tensor,
+        mqa_k_mean: torch.Tensor,
+        mqa_proj: torch.Tensor,
+    ) -> None:
+        """Install closed-form SVD power-whitened residual + MQA projection buffers for zero-lexical-overlap Q/K."""
+        with torch.no_grad():
+            self.h_qk_mean.copy_(h_mean.detach().to(device=self.h_qk_mean.device, dtype=torch.float32))
+            self.h_qk_basis.copy_(h_basis.detach().to(device=self.h_qk_basis.device, dtype=torch.float32))
+            self.mqa_q_mean.copy_(mqa_q_mean.detach().to(device=self.mqa_q_mean.device, dtype=torch.float32))
+            self.mqa_k_mean.copy_(mqa_k_mean.detach().to(device=self.mqa_k_mean.device, dtype=torch.float32))
+            self.mqa_proj.copy_(mqa_proj.detach().to(device=self.mqa_proj.device, dtype=torch.float32))
+            self.hybrid_ready.fill_(True)
+
+    def _extract_q_anchor(
+        self,
+        h: torch.Tensor,
+        q_base: torch.Tensor | None = None,
+        is_key: bool = False,
+    ) -> torch.Tensor:
+        if q_base is not None and bool(self.hybrid_ready.item()):
+            dev = h.device
+            h_shift = h.float() - self.h_qk_mean.to(device=dev, dtype=torch.float32)
+            z_h = F.linear(h_shift, self.h_qk_basis.to(device=dev, dtype=torch.float32))
+            z_h = F.normalize(z_h, p=2, dim=-1, eps=self.cfg.eps)
+
+            qb_u = F.normalize(q_base.float(), p=2, dim=-1, eps=self.cfg.eps)
+            m_mean = self.mqa_k_mean if is_key else self.mqa_q_mean
+            z_m = F.linear(
+                qb_u - m_mean.to(device=dev, dtype=torch.float32),
+                self.mqa_proj.to(device=dev, dtype=torch.float32),
+            )
+            z_m = F.normalize(z_m, p=2, dim=-1, eps=self.cfg.eps)
+            return F.normalize(torch.cat([1.20 * z_h, 0.80 * z_m], dim=-1), p=2, dim=-1, eps=self.cfg.eps)
         if q_base is not None:
             return F.normalize(q_base.float(), p=2, dim=-1, eps=self.cfg.eps)
         proj = F.linear(h.float(), self.q_anchor.to(device=h.device, dtype=torch.float32))
@@ -498,7 +545,7 @@ class MCTitansYAADBlock(nn.Module):
         k_base_cue: torch.Tensor | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         kb_anchor = k_base_cue if k_base_cue is not None else q_base_cue
-        qb_cue = self._extract_q_anchor(h_cue, q_base=kb_anchor)
+        qb_cue = self._extract_q_anchor(h_cue, q_base=kb_anchor, is_key=True)
         k_raw = self.psi_k(qb_cue).float()
         if update_ema:
             with torch.no_grad():
@@ -931,9 +978,16 @@ class MCTitansYAADBlock(nn.Module):
                 cap_scores.append((score, idx, eff_gate, z_c, dr_c, r_c, lam_c_max))
 
             cap_scores.sort(key=lambda x: x[0], reverse=True)
-            # Capsule weight multiplier (2.5x) prioritizes crisp episodic capsule over washed-out live weights
+            if cap_scores:
+                # Damp flood-diluted M_live readout when a crisp dedicated episodic capsule matches
+                top_eff = cap_scores[0][2]
+                live_damp = (1.0 - 0.85 * top_eff).clamp_min(0.05).unsqueeze(-1)
+                total_r = total_r * live_damp
+                total_w = total_w * live_damp
+
+            # Quadratic eff_gate^2 weighting eliminates cross-capsule noise from non-matching 2nd capsule
             for _score, idx, eff_gate, z_c, dr_c, r_c, lam_c_max in cap_scores[: cfg.top_k_capsules]:
-                c_w = 2.5 * eff_gate.unsqueeze(-1)
+                c_w = 4.0 * (eff_gate * eff_gate).unsqueeze(-1)
                 total_r = total_r + c_w * r_c
                 total_w = total_w + c_w
                 best_gate = torch.maximum(best_gate, eff_gate)
@@ -944,10 +998,10 @@ class MCTitansYAADBlock(nn.Module):
                     cap_hits += 1
                     cap = state.capsules[idx]
                     dt = max(0.0, float(t_now) - cap.last_t)
-                    freshness = (1.0 + dt / cfg.t0_days) ** (-cap.beta)
+                    spacing_gain = math.tanh(dt / max(0.25, cfg.min_spacing_dt * 2.0))
                     cap.strength = min(
                         1.0,
-                        cap.strength + cfg.kappa_reh * (1.0 - cap.strength) * lam_c_max * (1.0 - freshness),
+                        cap.strength + cfg.kappa_reh * (1.0 - cap.strength) * lam_c_max * spacing_gain,
                     )
                     if dt >= cfg.min_spacing_dt:
                         cap.spaced_hits += 1

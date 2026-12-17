@@ -384,7 +384,11 @@ def test_run_gpu_pipeline_cpu_dummy_e2e(monkeypatch: pytest.MonkeyPatch, tmp_pat
             self.embed = nn.Embedding(vocab_size, hidden_size)
             layers = nn.ModuleList([_DummyLayer() for _ in range(48)])
             self.model = types.SimpleNamespace(language_model=types.SimpleNamespace(layers=layers))
-            self.lm_head = nn.Linear(hidden_size, vocab_size, bias=False)
+            self.lm_head = nn.Linear(hidden_size, vocab_size, bias=True)
+            with torch.no_grad():
+                self.lm_head.bias.zero_()
+                self.lm_head.bias[5] = 4.0  # Emit 1 content token, then rep_penalty (4.0/1.08=3.70) triggers EOS=1 (3.85)
+                self.lm_head.bias[1] = 3.85
 
         def forward(self, input_ids: torch.Tensor, labels: torch.Tensor | None = None, use_cache: bool = False):
             h = self.embed(input_ids)
@@ -556,4 +560,56 @@ def test_v1_1_calibrated_priors_norm_cap_and_split_affective_subspace():
     )
     _, info_unrel = blk.forward_read(torch.randn(1, 4, cfg.hidden_size), st, update_rehearsal=False)
     assert float(info_unrel["gate_max"]) < 0.20, f"Expected N=1 cold-start gate < 0.20, got {info_unrel['gate_max']}"
+
+
+def test_v1_2_hybrid_svd_whitening_cone_removal_and_spaced_rehearsal_gain():
+    torch.manual_seed(99)
+    cfg = _small_cfg(use_capsules=True, max_capsules=8)
+    blk = MCTitansYAADBlock(cfg)
+    blk.eval()
+
+    # 1. Simulate a 50x anisotropic syntax cone + affective axis that must be stripped from Q/K
+    syntax_cone = F.normalize(torch.randn(1, cfg.hidden_size), p=2, dim=-1) * 50.0
+    steer_axis = F.normalize(torch.randn(1, cfg.hidden_size), p=2, dim=-1)
+    true_topics = F.normalize(torch.randn(10, cfg.hidden_size), p=2, dim=-1) * 1.2
+
+    h_cues = syntax_cone + true_topics + 0.10 * torch.randn(10, cfg.hidden_size)
+    h_queries = syntax_cone + true_topics + 0.10 * torch.randn(10, cfg.hidden_size)
+    qb = F.normalize(torch.randn(10, cfg.d_mem), p=2, dim=-1)
+
+    # Fit SVD whitening orthogonal to steer_axis
+    all_h = torch.cat([h_cues, h_queries], dim=0)
+    h_mean = all_h.mean(dim=0)
+    h_cent = all_h - h_mean
+    h_cent = h_cent - (h_cent @ steer_axis.T) @ steer_axis
+    _, s_h, vh_h = torch.linalg.svd(h_cent, full_matrices=False)
+    w_h = vh_h[: blk.d_half, :] * ((s_h[: blk.d_half] + 0.1) ** (-0.65)).unsqueeze(1)
+    blk.set_hybrid_qk_whitening(
+        h_mean=h_mean,
+        h_basis=w_h,
+        mqa_q_mean=qb.mean(dim=0),
+        mqa_k_mean=qb.mean(dim=0),
+        mqa_proj=torch.eye(cfg.d_mem)[: blk.d_rem, :],
+    )
+
+    st = blk.init_state()
+    k_steered, _ = blk.project_kv(h_cues + 8.0 * steer_axis, h_cues, st, update_ema=True, k_base_cue=qb)
+    k_clean, _ = blk.project_kv(h_cues, h_cues, st, update_ema=False, k_base_cue=qb)
+    # Emotional steering on h_cue must not perturb K
+    assert torch.allclose(k_steered, k_clean, atol=1e-4)
+
+    q_vecs = blk.project_q(h_queries, st, q_base=qb)
+    sim = q_vecs @ k_clean.T
+    top1 = sum(1 for i in range(10) if int(torch.argmax(sim[i]).item()) == i)
+    assert top1 == 10, f"Expected 10/10 whitened Top-1 match despite 50x cone, got {top1}/10"
+
+    # 2. Verify two Test-3-scale spaced rehearsals (dt=0.7 and dt=1.5) boost vividness=0.30 capsule above 0.60
+    with torch.no_grad():
+        blk.read_gate_mlp[-1].bias.fill_(3.0)
+    st_reh = blk.init_state()
+    blk.commit_episode(st_reh, h_cues[:1], h_cues[:1], vividness=0.30, t_now=0.0, force_write=True, k_base_cue=qb[:1])
+    blk.forward_read(h_queries[:1], st_reh, t_now=0.7, update_rehearsal=True, q_base=qb[:1])
+    blk.forward_read(h_queries[:1], st_reh, t_now=2.2, update_rehearsal=True, q_base=qb[:1])
+    assert st_reh.capsules[0].strength > 0.60, f"Expected strong spaced boost >0.60, got {st_reh.capsules[0].strength}"
+
 

@@ -765,11 +765,18 @@ class Gemma4KTBackbone:
                     )
                     if capture_gate_info is not None:
                         capture_gate_info[idx] = info
-                    suf_len = seq_len - inj
-                    taper = (0.92 ** torch.arange(suf_len, device=out_t.device, dtype=torch.float32)).view(1, -1, 1)
+                    # Inject across the user query span (weight 1.0) + generated tokens (gentle 0.975^k taper)
+                    # so intermediate SWA & steering layers integrate recalled nuance & afterglow into prompt KV states.
+                    inj_start = min(qs_eff, inj)
+                    suf_len = seq_len - inj_start
+                    gen_offset = max(0, inj - inj_start)
+                    steps_after_prompt = (
+                        torch.arange(suf_len, device=out_t.device, dtype=torch.float32) - float(gen_offset)
+                    ).clamp_min(0.0)
+                    taper = (0.975 ** steps_after_prompt).view(1, -1, 1)
                     delta_seq = (delta_h_turn.float() * taper).to(dtype=out_t.dtype)
-                    suffix = out_t[:, inj:, :] + delta_seq
-                    new_out = torch.cat([out_t[:, :inj, :], suffix], dim=1) if inj > 0 else suffix
+                    suffix = out_t[:, inj_start:, :] + delta_seq
+                    new_out = torch.cat([out_t[:, :inj_start, :], suffix], dim=1) if inj_start > 0 else suffix
                 else:
                     new_out = out_t
                 if capture_attn_out is not None:
@@ -917,9 +924,17 @@ class Gemma4KTBackbone:
                 for h in handles:
                     h.remove()
 
-        h_cues = {idx: cap_pre[idx][:, cs:ce, :] for idx in GLOBAL_LAYERS}
+        h_cues = {
+            idx: 0.70 * cap_pre[idx][:, cs:ce, :].mean(dim=1, keepdim=True)
+            + 0.30 * cap_pre[idx][:, es:ee, :].mean(dim=1, keepdim=True)
+            for idx in GLOBAL_LAYERS
+        }
         q_bases_cue = {idx: cap_qb[idx][:, cs:ce, :] for idx in GLOBAL_LAYERS}
-        k_bases_cue = {idx: cap_kb[idx][:, cs:ce, :] for idx in GLOBAL_LAYERS}
+        k_bases_cue = {
+            idx: 0.75 * cap_kb[idx][:, cs:ce, :].mean(dim=1, keepdim=True)
+            + 0.25 * cap_kb[idx][:, es:ee, :].mean(dim=1, keepdim=True)
+            for idx in GLOBAL_LAYERS
+        }
         h_exps = {idx: cap_post[idx][:, es:ee, :] for idx in GLOBAL_LAYERS}
         return h_cues, h_exps, q_bases_cue, k_bases_cue
 
@@ -1131,7 +1146,7 @@ def _refresh_calibrated_priors(
             for it in pos_bank:
                 hc_m = it["h_cues"][idx].to(dev).mean(dim=1)
                 kb_m = it["kb_cues"][idx].to(dev).mean(dim=1)
-                kb_u = blk._extract_q_anchor(hc_m, q_base=kb_m)
+                kb_u = blk._extract_q_anchor(hc_m, q_base=kb_m, is_key=True)
                 k_raws.append(blk.psi_k(kb_u).float().squeeze(0))
 
                 hqp_m = it["h_qs"][idx].to(dev).mean(dim=1)
@@ -1259,9 +1274,9 @@ def _initialize_subspace_and_priors(
                 z_mean_full[:k_aff] = zm
                 z_scale_full[:k_aff] = zs
 
-            med_td = sorted(td_norms)[len(td_norms) // 2] if td_norms else 8.0
+            med_td = sorted(td_norms)[len(td_norms) // 2] if td_norms else 14.0
             med_st = sorted(steer_norms)[len(steer_norms) // 2] if steer_norms else 0.0
-            cap_norm = max(3.5, min(10.5, max(0.35 * med_td, 1.35 * med_st, 5.5)))
+            cap_norm = max(8.0, min(22.0, max(0.65 * med_td, 2.40 * med_st, 15.0)))
             blk.set_calibrated_priors(
                 mu_k=blk.mu_k_prior,
                 mu_q=blk.mu_q_prior,
@@ -1274,6 +1289,59 @@ def _initialize_subspace_and_priors(
                 z_aff_mean=z_mean_full,
                 z_aff_scale=z_scale_full,
             )
+
+            # 5. Closed-form SVD power-whitened Hybrid Q/K anchor (orthogonal to Q_aff, zero 3840-D overfitting)
+            h_sents: list[torch.Tensor] = []
+            mqa_qs: list[torch.Tensor] = []
+            mqa_ks: list[torch.Tensor] = []
+            for it in pos_bank:
+                h_sents.append(it["h_cues_neutral"][idx].mean(dim=1).squeeze(0).float().to(bb.dev))
+                h_sents.append(it["h_qs"][idx].mean(dim=1).squeeze(0).float().to(bb.dev))
+                mqa_ks.append(
+                    F.normalize(it["kb_cues_neutral"][idx].mean(dim=1).squeeze(0).float().to(bb.dev), p=2, dim=-1)
+                )
+                mqa_qs.append(F.normalize(it["qb_qs"][idx].mean(dim=1).squeeze(0).float().to(bb.dev), p=2, dim=-1))
+            for n_it in neg_bank:
+                h_sents.append(n_it["h_qs"][idx].mean(dim=1).squeeze(0).float().to(bb.dev))
+                mqa_qs.append(F.normalize(n_it["qb_qs"][idx].mean(dim=1).squeeze(0).float().to(bb.dev), p=2, dim=-1))
+
+            if len(h_sents) >= 4:
+                h_mat = torch.stack(h_sents, dim=0)  # [N_s, H]
+                h_mean = h_mat.mean(dim=0)
+                h_cent = h_mat - h_mean
+                if k_aff > 0:
+                    # Strip affective subspace so K is 100% invariant to write-time emotional steering
+                    h_cent = h_cent - (h_cent @ q_aff) @ q_aff.t()
+                _u_h, s_h, vh_h = torch.linalg.svd(h_cent, full_matrices=False)
+                n_comp_h = min(blk.d_half, vh_h.shape[0])
+                s_med_h = float(s_h[min(n_comp_h - 1, len(s_h) // 2)].item()) if n_comp_h > 0 else 1.0
+                inv_s_h = ((s_h[:n_comp_h] + 0.18 * max(1e-4, s_med_h)) ** (-0.65)).unsqueeze(1)
+                w_h = vh_h[:n_comp_h, :] * inv_s_h  # [n_comp_h, H]
+                if n_comp_h < blk.d_half:
+                    pad_h = blk.h_qk_basis.detach().to(device=bb.dev, dtype=torch.float32)[n_comp_h:, :]
+                    w_h = torch.cat([w_h, pad_h], dim=0)
+
+                mq_mat = torch.stack(mqa_qs, dim=0)
+                mk_mat = torch.stack(mqa_ks, dim=0)
+                mq_mean = mq_mat.mean(dim=0)
+                mk_mean = mk_mat.mean(dim=0)
+                m_all = torch.cat([mq_mat - mq_mean, mk_mat - mk_mean], dim=0)
+                _u_m, s_m, vh_m = torch.linalg.svd(m_all, full_matrices=False)
+                n_comp_m = min(blk.d_rem, vh_m.shape[0])
+                s_med_m = float(s_m[min(n_comp_m - 1, len(s_m) // 2)].item()) if n_comp_m > 0 else 1.0
+                inv_s_m = ((s_m[:n_comp_m] + 0.20 * max(1e-4, s_med_m)) ** (-0.55)).unsqueeze(1)
+                w_m = vh_m[:n_comp_m, :] * inv_s_m
+                if n_comp_m < blk.d_rem:
+                    pad_m = blk.mqa_proj.detach().to(device=bb.dev, dtype=torch.float32)[n_comp_m:, :]
+                    w_m = torch.cat([w_m, pad_m], dim=0)
+
+                blk.set_hybrid_qk_whitening(
+                    h_mean=h_mean,
+                    h_basis=w_h,
+                    mqa_q_mean=mq_mean,
+                    mqa_k_mean=mk_mean,
+                    mqa_proj=w_m,
+                )
     _refresh_calibrated_priors(manager, pos_bank, neg_bank, bb.dev)
 
 
@@ -1455,7 +1523,36 @@ def run_meta_calibration_gpu(
         f"params={total_params:,} | running {steps} steps...",
         flush=True,
     )
-    opt = torch.optim.AdamW(manager.parameters(), lr=8e-4, weight_decay=1e-4)
+    # Separate LR schedule: fast convergence for zero-init w_out & gates, gentle high-WD refinement for Q/K adapters
+    fast_params: list[nn.Parameter] = []
+    qk_params: list[nn.Parameter] = []
+    mid_params: list[nn.Parameter] = []
+    for name, param in manager.named_parameters():
+        if not param.requires_grad:
+            continue
+        if any(k in name for k in ("w_out", "read_gate_mlp", "write_gate_proj")):
+            fast_params.append(param)
+        elif any(k in name for k in ("psi_q", "psi_k")):
+            qk_params.append(param)
+        else:
+            mid_params.append(param)
+
+    opt = torch.optim.AdamW(
+        [
+            {"params": fast_params, "lr": 3.6e-3, "base_lr": 3.6e-3, "min_lr": 4.0e-4, "weight_decay": 1e-4},
+            {"params": mid_params, "lr": 1.2e-3, "base_lr": 1.2e-3, "min_lr": 1.2e-4, "weight_decay": 5e-4},
+            {"params": qk_params, "lr": 3.5e-4, "base_lr": 3.5e-4, "min_lr": 5.0e-5, "weight_decay": 1e-2},
+        ]
+    )
+    generic_foils = [
+        bb.tok(txt, add_special_tokens=False)["input_ids"] + [bb.stop_ids[-1]]
+        for txt in (
+            "日頃から無理のない範囲で少しずつ気をつけておくのが一番だよね。",
+            "たまには気分転換をしながら、自分のペースで進めていこう。",
+            "そういうことって誰にでもあるから、あまり気にしすぎなくて大丈夫だよ。",
+            "なるほどね、また何か進展があったらいつでも教えてね。",
+        )
+    ]
     manager.train()
     rng = random.Random(seed)
     losses: list[float] = []
@@ -1466,9 +1563,10 @@ def run_meta_calibration_gpu(
             _refresh_calibrated_priors(manager, pos_bank, neg_bank, bb.dev)
 
         prog = step / max(1, steps - 1)
-        lr_now = 8e-5 + (8e-4 - 8e-5) * 0.5 * (1.0 + math.cos(math.pi * prog))
+        cos_f = 0.5 * (1.0 + math.cos(math.pi * prog))
         for pg in opt.param_groups:
-            pg["lr"] = lr_now
+            pg["lr"] = pg["min_lr"] + (pg["base_lr"] - pg["min_lr"]) * cos_f
+        lr_now = opt.param_groups[0]["lr"]
 
         b_pos = rng.sample(pos_bank, k=min(8, len(pos_bank)))
         b_neg = rng.sample(neg_bank, k=min(6, len(neg_bank)))
@@ -1499,7 +1597,7 @@ def run_meta_calibration_gpu(
             for item in b_pos:
                 hc_m = item["h_cues"][idx].to(bb.dev).mean(dim=1)
                 kbc_m = item["kb_cues"][idx].to(bb.dev).mean(dim=1)
-                kb_cue_u = blk._extract_q_anchor(hc_m, q_base=kbc_m)
+                kb_cue_u = blk._extract_q_anchor(hc_m, q_base=kbc_m, is_key=True)
                 k_raw = blk.psi_k(kb_cue_u).float()
                 k_vec = F.normalize(k_raw - blk.mu_k_prior, p=2, dim=-1, eps=blk.cfg.eps)
                 k_list.append(k_vec.squeeze(0))
@@ -1549,13 +1647,14 @@ def run_meta_calibration_gpu(
                 if item["has_steering"]:
                     sd = item["steer_diff"][idx].to(bb.dev)
                     ds = item["direct_steer"][idx].to(bb.dev)
-                    tgt_raw = 0.45 * sd + 1.85 * ds
+                    # Compensate 18-layer steering_span -> Global layers [29,35,41] so net alpha reaches ~1.0-1.4
+                    tgt_raw = 0.60 * sd + 4.40 * ds
                     tgt_n = float(torch.linalg.vector_norm(tgt_raw).item())
                     if tgt_n > 1e-4:
                         he_n = item["h_exps_neutral"][idx].to(bb.dev).mean(dim=1)
                         v_n = blk.encode_v(he_n)
                         pred_diff = blk.decode_to_residual(v_i) - blk.decode_to_residual(v_n)
-                        tgt_sd = tgt_raw * (min(tgt_n, 0.65 * cap_here) / (tgt_n + 1e-6))
+                        tgt_sd = tgt_raw * (min(tgt_n, 0.78 * cap_here) / (tgt_n + 1e-6))
                         afterglow_losses.append(
                             F.smooth_l1_loss(pred_diff, tgt_sd)
                             + 0.5 * (1.0 - F.cosine_similarity(pred_diff, tgt_sd, dim=-1).mean())
@@ -1592,9 +1691,11 @@ def run_meta_calibration_gpu(
             loss_nleak = torch.stack(neg_leak_losses).mean() if neg_leak_losses else torch.tensor(0.0, device=bb.dev)
             gp = torch.nan_to_num(torch.stack(gate_pos_logits), nan=0.5).clamp(1e-5, 1.0 - 1e-5)
             gn = torch.nan_to_num(torch.stack(gate_neg_logits), nan=0.5).clamp(1e-5, 1.0 - 1e-5)
-            # Weight false-positive gate openings 2.0x to strictly enforce unrelated leak <= 0.15
-            loss_gate = F.binary_cross_entropy(gp, torch.ones_like(gp)) + 2.0 * F.binary_cross_entropy(
-                gn, torch.zeros_like(gn)
+            # Crisp bi-modal gate separation: positives >= 0.88 (so rehearsals fire), negatives <= 0.012 (leak <= 0.06)
+            loss_gate = (
+                F.binary_cross_entropy(gp, torch.ones_like(gp))
+                + 1.6 * F.binary_cross_entropy(gn, torch.zeros_like(gn))
+                + 0.40 * (F.relu(0.88 - gp).mean() + F.relu(gn - 0.012).mean())
             )
 
             wg_target = torch.tensor(
@@ -1625,13 +1726,34 @@ def run_meta_calibration_gpu(
 
         phase_a_loss = phase_a_loss / len(GLOBAL_LAYERS)
 
-        # Phase B: End-to-End Student LLM KL + LM Loss with Query-Span Fixed Hook
-        phase_b_loss = torch.tensor(0.0, device=bb.dev)
-        if step % 2 == 0:
-            tgt_item = b_pos[step % k_occ]
-            s_full = torch.tensor([tgt_item["s_full_ids"]], dtype=torch.long, device=bb.dev)
-            s_len = tgt_item["s_len"]
-            labels = torch.tensor([[-100] * s_len + tgt_item["tgt_ids"]], dtype=torch.long, device=bb.dev)
+        # Phase B: Every-Step End-to-End Student LLM KL + Contrastive Generic-Platitude Margin
+        tgt_item = b_pos[step % k_occ]
+        s_full = torch.tensor([tgt_item["s_full_ids"]], dtype=torch.long, device=bb.dev)
+        s_len = tgt_item["s_len"]
+        t_ids = tgt_item["tgt_ids"]
+        labels = torch.tensor([[-100] * s_len + t_ids], dtype=torch.long, device=bb.dev)
+        with bb.mc_titans_hooks(
+            manager,
+            states,
+            q_inject_start=max(0, s_len - 1),
+            q_span=(tgt_item["sqs"], tgt_item["sqe"]),
+            update_rehearsal=False,
+        ):
+            out_s = bb.model(input_ids=s_full, labels=labels, use_cache=False)
+        lm_loss = out_s.loss.float()
+        s_logits_tgt = out_s.logits[0, s_len - 1 : s_len + len(t_ids) - 1, :].float()
+        s_logp_all = F.log_softmax(s_logits_tgt, dim=-1)
+        s_logp_top = s_logp_all.gather(-1, tgt_item["t_top_idx"].to(bb.dev))
+        t_p = tgt_item["t_top_probs"].to(bb.dev)
+        kl_loss = (t_p * (torch.log(t_p.clamp_min(1e-8)) - s_logp_top)).sum(dim=-1).mean()
+
+        margin_loss = torch.tensor(0.0, device=bb.dev)
+        if steps >= 16 and (step % 2 == 1):
+            true_tok_t = torch.tensor(t_ids, dtype=torch.long, device=bb.dev)
+            mean_lp_true = s_logp_all[torch.arange(len(t_ids), device=bb.dev), true_tok_t].mean()
+            foil_ids = generic_foils[step % len(generic_foils)]
+            s_p_prefix = tgt_item["s_full_ids"][:s_len]
+            foil_full = torch.tensor([s_p_prefix + foil_ids], dtype=torch.long, device=bb.dev)
             with bb.mc_titans_hooks(
                 manager,
                 states,
@@ -1639,14 +1761,15 @@ def run_meta_calibration_gpu(
                 q_span=(tgt_item["sqs"], tgt_item["sqe"]),
                 update_rehearsal=False,
             ):
-                out_s = bb.model(input_ids=s_full, labels=labels, use_cache=False)
-            lm_loss = out_s.loss.float()
-            s_logits_tgt = out_s.logits[0, s_len - 1 : s_len + len(tgt_item["tgt_ids"]) - 1, :].float()
-            s_logp_top = F.log_softmax(s_logits_tgt, dim=-1).gather(-1, tgt_item["t_top_idx"].to(bb.dev))
-            t_p = tgt_item["t_top_probs"].to(bb.dev)
-            kl_loss = (t_p * (torch.log(t_p.clamp_min(1e-8)) - s_logp_top)).sum(dim=-1).mean()
-            phase_b_loss = 0.20 * lm_loss + 0.45 * kl_loss
-            last_b_val = float(phase_b_loss.detach().item())
+                out_f = bb.model(input_ids=foil_full, use_cache=False)
+            f_logits = out_f.logits[0, s_len - 1 : s_len + len(foil_ids) - 1, :].float()
+            f_lp = F.log_softmax(f_logits, dim=-1)
+            foil_tok_t = torch.tensor(foil_ids, dtype=torch.long, device=bb.dev)
+            mean_lp_foil = f_lp[torch.arange(len(foil_ids), device=bb.dev), foil_tok_t].mean()
+            margin_loss = F.relu(0.45 - (mean_lp_true - mean_lp_foil))
+
+        phase_b_loss = 0.35 * lm_loss + 0.85 * kl_loss + 0.65 * margin_loss
+        last_b_val = float(phase_b_loss.detach().item())
 
         total_loss = phase_a_loss + phase_b_loss
         if not torch.isfinite(total_loss):
@@ -1667,6 +1790,9 @@ def run_meta_calibration_gpu(
 
     _refresh_calibrated_priors(manager, pos_bank, neg_bank, bb.dev)
     manager.eval()
+    mid_b = manager.blocks[str(manager.cfg.target_layers[len(manager.cfg.target_layers) // 2])]
+    w_norm = float(torch.linalg.vector_norm(mid_b.w_out.weight.detach()).item())
+    print(f"[Calib] Done. Mid-layer ||w_out||_F={w_norm:.3f}, max_res_norm={float(mid_b.max_res_norm.item()):.2f}", flush=True)
     return {"calib_steps": steps, "final_loss": round(losses[-1], 4) if losses else 0.0}
 
 
@@ -1859,7 +1985,6 @@ def evaluate_mc_titans_gpu(
     """Evaluate M1 or M2 on Gemma 4 12B across Test 1, Test 2, and Test 3 (KV wiped, alpha_test=0)."""
     print(f"\n[Eval] Running {level_name}...", flush=True)
     manager.eval()
-    mid_layer = manager.cfg.target_layers[len(manager.cfg.target_layers) // 2]
 
     # --- Test 1: N=10 Paraphrase & Anisotropy ---
     t1_eps = build_test1_paraphrase_episodes()
@@ -1876,18 +2001,19 @@ def evaluate_mc_titans_gpu(
         qb_cue_means.append({idx: qb_cues[idx].mean(dim=1) for idx in manager.cfg.target_layers})
         kb_cue_means.append({idx: kb_cues[idx].mean(dim=1) for idx in manager.cfg.target_layers})
 
-    key_vecs: list[torch.Tensor] = []
-    q_vecs: list[torch.Tensor] = []
+    k_by_layer: dict[int, list[torch.Tensor]] = {idx: [] for idx in manager.cfg.target_layers}
+    q_by_layer: dict[int, list[torch.Tensor]] = {idx: [] for idx in manager.cfg.target_layers}
     for h_cm, qb_cm, kb_cm in zip(h_cue_means, qb_cue_means, kb_cue_means, strict=True):
-        k_mid, _ = manager.blocks[str(mid_layer)].project_kv(
-            h_cm[mid_layer],
-            h_cm[mid_layer],
-            states1[mid_layer],
-            update_ema=False,
-            q_base_cue=qb_cm[mid_layer],
-            k_base_cue=kb_cm[mid_layer],
-        )
-        key_vecs.append(k_mid.squeeze(0))
+        for idx in manager.cfg.target_layers:
+            k_vec, _ = manager.blocks[str(idx)].project_kv(
+                h_cm[idx],
+                h_cm[idx],
+                states1[idx],
+                update_ema=False,
+                q_base_cue=qb_cm[idx],
+                k_base_cue=kb_cm[idx],
+            )
+            k_by_layer[idx].append(k_vec.squeeze(0))
 
     choice_hits = 0
     nuance_wins = 0
@@ -1898,10 +2024,11 @@ def evaluate_mc_titans_gpu(
 
     for i, ep in enumerate(t1_eps):
         h_qs, _h_ql, qb_qs, qs, qe = bb.extract_query_hidden(ep.query_text)
-        q_mid = manager.blocks[str(mid_layer)].project_q(
-            h_qs[mid_layer].mean(dim=1), states1[mid_layer], q_base=qb_qs[mid_layer].mean(dim=1)
-        )
-        q_vecs.append(q_mid.squeeze(0))
+        for idx in manager.cfg.target_layers:
+            q_vec = manager.blocks[str(idx)].project_q(
+                h_qs[idx].mean(dim=1), states1[idx], q_base=qb_qs[idx].mean(dim=1)
+            )
+            q_by_layer[idx].append(q_vec.squeeze(0))
 
         cands = [ep.true_response] + [t1_eps[j].true_response for j in range(len(t1_eps)) if j != i] + [ep.bland_response]
         scores = [bb.score_candidate_logp(ep.query_text, c, hook_fn=make_hook1) for c in cands]
@@ -1923,9 +2050,10 @@ def evaluate_mc_titans_gpu(
         if i < 3:
             t1_samples.append({"ep": ep.episode_id, "mem_gen": mem_gen, "base_gen": b0_cache["base_gens"][i], "sim_mem": round(sim_mem, 4), "sim_base": round(b0_cache["base_sims"][i], 4)})
 
-    k_mat = torch.stack(key_vecs, dim=0)
-    q_mat = torch.stack(q_vecs, dim=0)
-    sim_mat = q_mat @ k_mat.T
+    sim_mat = sum(
+        torch.stack(q_by_layer[idx], dim=0) @ torch.stack(k_by_layer[idx], dim=0).T
+        for idx in manager.cfg.target_layers
+    ) / max(1, len(manager.cfg.target_layers))
     top1_hits = sum(1 for i in range(len(t1_eps)) if int(torch.argmax(sim_mat[i]).item()) == i)
     r_ratios = []
     for i in range(len(t1_eps)):
@@ -2333,7 +2461,7 @@ def run_gpu_pipeline(args: argparse.Namespace) -> dict[str, Any]:
     print(f"[KT-Nuance-v1] Steering source: {bb.steering_source} | span={bb.steering_span}", flush=True)
 
     d_mem = bb.head_dim
-    ad_hid = max(16, d_mem // 2)
+    ad_hid = max(16, d_mem // 8)
     cfg_m1 = MCTitansConfig(
         hidden_size=bb.hidden_size,
         d_mem=d_mem,
