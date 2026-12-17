@@ -595,10 +595,23 @@ class Gemma4KTBackbone:
             else model.model.layers
         )
         text_cfg = getattr(model.config, "text_config", model.config)
-        self.hidden_size = int(getattr(text_cfg, "hidden_size", 3840))
-        self.num_q_heads = int(getattr(text_cfg, "num_attention_heads", 16))
-        self.num_kv_heads = int(getattr(text_cfg, "num_key_value_heads", 1))
-        self.head_dim = int(getattr(text_cfg, "global_head_dim", getattr(text_cfg, "head_dim", 512)))
+
+        def _safe_cfg_int(obj: Any, attr: str, default: int) -> int:
+            try:
+                val = getattr(obj, attr)
+                return int(val) if val is not None else default
+            except Exception:
+                return default
+
+        layer_cfg = (
+            text_cfg.per_layer_config[GLOBAL_LAYERS[0]]
+            if hasattr(text_cfg, "per_layer_config") and len(text_cfg.per_layer_config) > GLOBAL_LAYERS[0]
+            else text_cfg
+        )
+        self.hidden_size = _safe_cfg_int(text_cfg, "hidden_size", 3840)
+        self.num_q_heads = _safe_cfg_int(layer_cfg, "num_attention_heads", 16)
+        self.num_kv_heads = _safe_cfg_int(layer_cfg, "num_key_value_heads", 1)
+        self.head_dim = _safe_cfg_int(layer_cfg, "global_head_dim", _safe_cfg_int(layer_cfg, "head_dim", 512))
 
         tmpl_sig = inspect.signature(tok.apply_chat_template)
         self.has_thinking = "enable_thinking" in tmpl_sig.parameters
