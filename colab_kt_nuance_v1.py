@@ -1247,7 +1247,9 @@ def run_meta_calibration_gpu(
                     u_rand = F.normalize(torch.randn_like(he_m), p=2, dim=-1) * 5.0
                     v_pert = F.normalize(blk.psi_v(he_m + u_rand).float(), p=2, dim=-1, eps=blk.cfg.eps)
                     dw = blk.w_out(v_pert) - pred_d
-                    pass_losses.append(1.0 - F.cosine_similarity(dw, u_rand, dim=-1).mean())
+                    dw_unit = dw / torch.sqrt((dw * dw).sum(dim=-1, keepdim=True) + 1e-4)
+                    u_unit = F.normalize(u_rand, p=2, dim=-1)
+                    pass_losses.append(1.0 - (dw_unit * u_unit).sum(dim=-1).mean())
 
                 q_p = blk.project_q(item["h_ql"][idx].to(bb.dev).squeeze(1), st)
                 lam_p, _, _, _ = blk._score_z_and_gate(
@@ -1304,6 +1306,11 @@ def run_meta_calibration_gpu(
             phase_b_loss = 0.25 * lm_loss + 0.5 * kl_loss
 
         total_loss = phase_a_loss + phase_b_loss
+        if not torch.isfinite(total_loss):
+            raise RuntimeError(
+                f"Non-finite calibration loss at step {step}: "
+                f"phase_a={float(phase_a_loss.detach())}, phase_b={float(phase_b_loss.detach())}"
+            )
         total_loss.backward()
         torch.nn.utils.clip_grad_norm_(manager.parameters(), 1.0)
         opt.step()
