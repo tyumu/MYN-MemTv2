@@ -16,15 +16,12 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import copy
 import hashlib
 import inspect
 import json
 import math
-import os
 import random
 import time
-from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -46,14 +43,14 @@ from mc_titans_yaad_block import (
     MCTitansConfig,
     MCTitansState,
 )
-from memt_v2_3_rls_moh_block import Gemma4MemTv23Manager, MemTv23Config
+from memt_v2_3_rls_moh_block import Gemma4MemTv23Manager, MemTv23Config, MemTv23State
 
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="KT-Nuance-v1 Experiment Runner")
     p.add_argument("--mock-backbone", action="store_true", help="Run CPU dry-run with lightweight mock backbone")
     p.add_argument("--model-id", type=str, default="google/gemma-4-12B-it")
-    p.add_argument("--calib-steps", type=int, default=160, help="Pre-calibration meta steps (default: 160 on GPU)")
+    p.add_argument("--calib-steps", type=int, default=280, help="Pre-calibration meta steps (default: 280 on GPU)")
     p.add_argument("--seed", type=int, default=20261216)
     p.add_argument("--out-json", type=str, default="results/kt_nuance_v1_result.json")
     p.add_argument("--steering-npz", type=str, default="", help="Optional path to vecs_myn_v2.npz")
@@ -181,7 +178,7 @@ def run_meta_calibration_mock(
             q_bg = blk.project_q(h_bg, st)
             blk.update_bg_stats(st, q_bg)
 
-            delta_h, info = blk.forward_read(h_q, st, update_rehearsal=False)
+            delta_h, _info = blk.forward_read(h_q, st, update_rehearsal=False)
             # Gate supervision: paraphrase (is_hard_negative=False) -> 1, hard negative -> 0
             q_vec = blk.project_q(h_q, st)
             lam_live, _, _, _ = blk._score_z_and_gate(
@@ -333,7 +330,7 @@ def evaluate_mc_titans_mock(
         proj_minus_f = float(torch.dot(dh_minus.mean(dim=(0, 1)), frust_dir).item())
         proj_plus_f = float(torch.dot(dh_plus.mean(dim=(0, 1)), frust_dir).item())
 
-        if (proj_plus - proj_minus_h) > 0.0 or (proj_minus_f - proj_plus_f) > 0.0:
+        if ((proj_plus - proj_minus_h) + (proj_minus_f - proj_plus_f)) > 0.0:
             sign_hits += 1
         if (proj_plus > proj_minus_h) and (proj_minus_f > proj_plus_f):
             tone_hits += 1
@@ -360,10 +357,10 @@ def evaluate_mc_titans_mock(
             t_now=t_clock,
             force_write=(ep.kind in ("vivid", "rehearsed")),
         )
-        # Trigger spaced rehearsals at mid-stream
-        if ep.index == 22 or ep.index == 32:
+        # Trigger spaced rehearsals at turns #11 and #26
+        if ep.index in (11, 26):
             t_reh = t_clock + 0.6
-            for reh_ep in [e for e in t3_eps if e.kind == "rehearsed"]:
+            for reh_ep in [e for e in t3_eps if e.kind == "rehearsed" and e.index <= ep.index]:
                 h_rq = backbone.encode_text(reh_ep.query_text)
                 manager.forward_layer(mid_layer, h_rq, states3, t_now=t_reh, update_rehearsal=True)
 
@@ -406,6 +403,7 @@ def evaluate_mc_titans_mock(
         },
         "test2": {
             "afterglow_sign_acc_pct": round(100.0 * sign_hits / len(t2_pairs), 2),
+            "both_axes_strict_pct": round(100.0 * tone_hits / len(t2_pairs), 2),
             "blind_tone_match_pct": round(100.0 * tone_hits / len(t2_pairs), 2),
             "unrel_alpha_leak": round(sum(unrel_leaks) / max(1, len(unrel_leaks)), 4),
         },
@@ -441,6 +439,7 @@ def evaluate_b0_base_mock(backbone: MockGlobalBackbone) -> dict[str, Any]:
         },
         "test2": {
             "afterglow_sign_acc_pct": 50.0,
+            "both_axes_strict_pct": 25.0,
             "blind_tone_match_pct": 50.0,
             "unrel_alpha_leak": 0.0,
         },
@@ -474,7 +473,7 @@ def evaluate_b1_memt_v23_mock(backbone: MockGlobalBackbone, seed: int = 20261216
     t1_eps = build_test1_paraphrase_episodes()
     for ep in t1_eps:
         h = backbone.encode_text(ep.cue_text + " " + ep.exp_text)
-        bsz, seq_len, _ = h.shape
+        _bsz, _seq_len, _ = h.shape
         # Simulate attention_k_eq_v=True collinearity
         k_nope = F.normalize(h[:, :, :32].unsqueeze(2), p=2, dim=-1)
         v_nat = k_nope.clone()
@@ -504,6 +503,7 @@ def evaluate_b1_memt_v23_mock(backbone: MockGlobalBackbone, seed: int = 20261216
         },
         "test2": {
             "afterglow_sign_acc_pct": 50.0,
+            "both_axes_strict_pct": 25.0,
             "blind_tone_match_pct": 50.0,
             "unrel_alpha_leak": 0.0,
         },
@@ -600,7 +600,7 @@ class Gemma4KTBackbone:
             try:
                 val = getattr(obj, attr)
                 return int(val) if val is not None else default
-            except Exception:
+            except (AttributeError, TypeError, ValueError):
                 return default
 
         layer_cfg = (
@@ -628,6 +628,9 @@ class Gemma4KTBackbone:
         for path in cand_paths:
             if Path(path).is_file():
                 d = np.load(path)
+                sample_axis = next((k for k in d.files if k not in ("span", "n_embd")), None)
+                if sample_axis is None or int(d[sample_axis].shape[-1]) != self.hidden_size:
+                    continue
                 self.steering_span = [int(x) for x in np.array(d["span"]).ravel()]
                 for axis in d.files:
                     if axis in ("span", "n_embd"):
@@ -730,7 +733,7 @@ class Gemma4KTBackbone:
 
             return _pre
 
-        def make_post(idx: int):
+        def make_layer_post(idx: int):
             def _post(_mod, _args, output):
                 out_t = output[0] if isinstance(output, tuple) else output
                 h_in = h_cache[idx]
@@ -752,9 +755,10 @@ class Gemma4KTBackbone:
 
             return _post
 
+        # Register memory hooks BEFORE capture_span_out so span_out observes injected residual
         for idx in manager.cfg.target_layers:
             handles.append(self.tf_layers[idx].self_attn.register_forward_pre_hook(make_pre(idx), with_kwargs=True))
-            handles.append(self.tf_layers[idx].self_attn.register_forward_hook(make_post(idx)))
+            handles.append(self.tf_layers[idx].register_forward_hook(make_layer_post(idx)))
 
         if capture_span_out is not None:
             def make_span_post(idx: int):
@@ -1043,24 +1047,34 @@ class Gemma4KTBackbone:
 def run_meta_calibration_gpu(
     manager: Gemma4MCTitansManager,
     bb: Gemma4KTBackbone,
-    steps: int = 160,
+    steps: int = 280,
     seed: int = 20261216,
 ) -> dict[str, float]:
     """Pre-extract Teacher/Base features on topic-disjoint episodes and meta-calibrate adapters+gate."""
-    raw_eps = build_meta_calibration_dataset(seed=seed, n_episodes=64)
+    raw_eps = build_meta_calibration_dataset(seed=seed, n_episodes=max(168, steps))
     pos_bank: list[dict[str, Any]] = []
     neg_bank: list[dict[str, Any]] = []
     seen_pos: set[str] = set()
     seen_neg: set[str] = set()
 
-    print(f"[Calib] Pre-extracting frozen Gemma 4 Teacher/Base features...", flush=True)
+    affective_axes = [
+        ax for ax in ("happy", "frustration", "lonely", "curious", "sad", "surprise", "shy") if ax in bb.steering_raw
+    ]
+    rng_steer = random.Random(seed + 17)
+
+    print("[Calib] Pre-extracting frozen Gemma 4 Teacher/Base features...", flush=True)
     for ep in raw_eps:
         if not ep.is_hard_negative and ep.cue_text not in seen_pos:
             seen_pos.add(ep.cue_text)
-            h_cues, h_exps = bb.extract_cue_exp_hidden(ep.cue_text, ep.exp_text)
-            h_qs, h_ql, qs, qe = bb.extract_query_hidden(ep.query_text)
+            ep_alpha: dict[str, float] | None = None
+            if affective_axes and (len(pos_bank) % 2 == 1):
+                ax = affective_axes[len(pos_bank) % len(affective_axes)]
+                ep_alpha = {ax: round(rng_steer.uniform(1.0, 1.8), 2)}
 
-            # Teacher forward (context + query + target_response)
+            h_cues, h_exps = bb.extract_cue_exp_hidden(ep.cue_text, ep.exp_text, alpha=ep_alpha)
+            h_qs, h_ql, _qs, _qe = bb.extract_query_hidden(ep.query_text)
+
+            # Teacher forward (context + query + target_response, with optional affective steering)
             t_msgs = [
                 {"role": "user", "content": ep.cue_text},
                 {"role": "assistant", "content": ep.exp_text},
@@ -1070,46 +1084,46 @@ def run_meta_calibration_gpu(
             tgt_ids = bb.tok(ep.target_response, add_special_tokens=False)["input_ids"] + [bb.stop_ids[-1]]
             t_full = torch.tensor([t_p_ids + tgt_ids], dtype=torch.long, device=bb.dev)
             t_len = len(t_p_ids)
-            t_attn_cap: dict[int, torch.Tensor] = {}
+            t_layer_cap: dict[int, torch.Tensor] = {}
             t_handles = []
 
-            def make_t_post(idx: int):
+            def make_t_post(idx: int, cap: dict[int, torch.Tensor] = t_layer_cap, cut: int = t_len):
                 def _post(_mod, _args, output):
                     out_t = output[0] if isinstance(output, tuple) else output
-                    t_attn_cap[idx] = out_t[:, t_len - 1 :, :].detach()
+                    cap[idx] = out_t[:, cut - 1 :, :].detach()
 
                 return _post
 
             for idx in GLOBAL_LAYERS:
-                t_handles.append(bb.tf_layers[idx].self_attn.register_forward_hook(make_t_post(idx)))
+                t_handles.append(bb.tf_layers[idx].register_forward_hook(make_t_post(idx)))
             try:
-                with torch.no_grad():
+                with torch.no_grad(), bb.steering_context(ep_alpha):
                     t_out = bb.model(input_ids=t_full, use_cache=False)
                 t_logits_tgt = t_out.logits[0, t_len - 1 : t_len + len(tgt_ids) - 1, :].detach()
-                top_vals, top_idx = torch.topk(t_logits_tgt.float(), k=64, dim=-1)
+                top_vals, top_idx = torch.topk(t_logits_tgt.float(), k=min(64, t_logits_tgt.shape[-1]), dim=-1)
                 t_top_probs = F.softmax(top_vals, dim=-1).cpu()
                 t_top_idx = top_idx.cpu()
             finally:
                 for h in t_handles:
                     h.remove()
 
-            # Student-Base forward (query + target_response, no memory)
+            # Student-Base forward (query + target_response, no memory, alpha=0)
             s_msgs = [{"role": "user", "content": ep.query_text}]
-            s_p_ids, sqs, sqe = bb.tokenize_with_span(s_msgs, ep.query_text, add_gen=True)
+            s_p_ids, _sqs, sqe = bb.tokenize_with_span(s_msgs, ep.query_text, add_gen=True)
             s_full_ids = s_p_ids + tgt_ids
             s_len = len(s_p_ids)
-            b_attn_cap: dict[int, torch.Tensor] = {}
+            b_layer_cap: dict[int, torch.Tensor] = {}
             b_handles = []
 
-            def make_b_post(idx: int):
+            def make_b_post(idx: int, cap: dict[int, torch.Tensor] = b_layer_cap, cut: int = s_len):
                 def _post(_mod, _args, output):
                     out_t = output[0] if isinstance(output, tuple) else output
-                    b_attn_cap[idx] = out_t[:, s_len - 1 :, :].detach()
+                    cap[idx] = out_t[:, cut - 1 :, :].detach()
 
                 return _post
 
             for idx in GLOBAL_LAYERS:
-                b_handles.append(bb.tf_layers[idx].self_attn.register_forward_hook(make_b_post(idx)))
+                b_handles.append(bb.tf_layers[idx].register_forward_hook(make_b_post(idx)))
             try:
                 with torch.no_grad():
                     bb.model(input_ids=torch.tensor([s_full_ids], dtype=torch.long, device=bb.dev), use_cache=False)
@@ -1118,7 +1132,7 @@ def run_meta_calibration_gpu(
                     h.remove()
 
             teacher_delta = {
-                idx: (t_attn_cap[idx][:, 0, :].float() - b_attn_cap[idx][:, 0, :].float()).cpu()
+                idx: (t_layer_cap[idx][:, 0, :].float() - b_layer_cap[idx][:, 0, :].float()).cpu()
                 for idx in GLOBAL_LAYERS
             }
             pos_bank.append(
@@ -1139,7 +1153,7 @@ def run_meta_calibration_gpu(
             )
         elif ep.is_hard_negative and ep.query_text not in seen_neg:
             seen_neg.add(ep.query_text)
-            h_ns, h_nl, nqs, nqe = bb.extract_query_hidden(ep.query_text)
+            h_ns, h_nl, _nqs, nqe = bb.extract_query_hidden(ep.query_text)
             s_p_ids = bb.tok(bb.render([{"role": "user", "content": ep.query_text}], add_gen=True), add_special_tokens=False)[
                 "input_ids"
             ]
@@ -1221,7 +1235,7 @@ def run_meta_calibration_gpu(
             gate_neg_logits = []
             for j, item in enumerate(b_pos[:k_occ]):
                 he_m = item["h_exps"][idx].to(bb.dev).mean(dim=1)
-                v_i = blk.v_norm(blk.psi_v(he_m))
+                v_i = F.normalize(blk.psi_v(he_m).float(), p=2, dim=-1, eps=blk.cfg.eps)
                 td = item["teacher_delta"][idx].to(bb.dev)
                 pred_d = blk.w_out(v_i)
                 val_losses.append(F.mse_loss(pred_d, td))
@@ -1231,7 +1245,7 @@ def run_meta_calibration_gpu(
 
                 if j == 0:
                     u_rand = F.normalize(torch.randn_like(he_m), p=2, dim=-1) * 5.0
-                    v_pert = blk.v_norm(blk.psi_v(he_m + u_rand))
+                    v_pert = F.normalize(blk.psi_v(he_m + u_rand).float(), p=2, dim=-1, eps=blk.cfg.eps)
                     dw = blk.w_out(v_pert) - pred_d
                     pass_losses.append(1.0 - F.cosine_similarity(dw, u_rand, dim=-1).mean())
 
@@ -1382,6 +1396,7 @@ def evaluate_b0_gpu(bb: Gemma4KTBackbone) -> tuple[dict[str, Any], dict[str, Any
         },
         "test2": {
             "afterglow_sign_acc_pct": 50.0,
+            "both_axes_strict_pct": 25.0,
             "blind_tone_match_pct": 50.0,
             "unrel_alpha_leak": 0.0,
         },
@@ -1415,6 +1430,7 @@ def _eval_test2_shared(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Run Test 2 (W+ vs W- Afterglow at alpha_test=0) using a level-specific pair runner."""
     sign_hits = 0
+    both_hits = 0
     tone_hits = 0
     unrel_leaks: list[float] = []
     samples: list[dict[str, Any]] = []
@@ -1430,8 +1446,12 @@ def _eval_test2_shared(
         proj_m = bb.project_steering_alpha(diff_minus)
         proj_u = bb.project_steering_alpha(diff_unrel)
 
-        if (proj_p["happy"] - proj_m["happy"]) > 0.0 or (proj_m["frust"] - proj_p["frust"]) > 0.0:
+        d_happy = proj_p["happy"] - proj_m["happy"]
+        d_frust = proj_m["frust"] - proj_p["frust"]
+        if (d_happy + d_frust) > 0.0:
             sign_hits += 1
+        if d_happy > 0.0 and d_frust > 0.0:
+            both_hits += 1
 
         # Blind behavioral tone match via base steered teacher log-likelihood ratio
         ll_pp = bb.score_candidate_logp(pair.probe_query, gen_plus, alpha=pair.alpha_plus)
@@ -1457,6 +1477,7 @@ def _eval_test2_shared(
 
     metrics = {
         "afterglow_sign_acc_pct": round(100.0 * sign_hits / len(t2_pairs), 2),
+        "both_axes_strict_pct": round(100.0 * both_hits / len(t2_pairs), 2),
         "blind_tone_match_pct": round(100.0 * tone_hits / len(t2_pairs), 2),
         "unrel_alpha_leak": round(sum(unrel_leaks) / max(1, len(unrel_leaks)), 4),
     }
@@ -1505,7 +1526,7 @@ def evaluate_mc_titans_gpu(
         return bb.mc_titans_hooks(manager, states1, q_inject_start=q_inj, update_rehearsal=False)
 
     for i, ep in enumerate(t1_eps):
-        h_qs, h_ql, qs, qe = bb.extract_query_hidden(ep.query_text)
+        h_qs, _h_ql, _qs, qe = bb.extract_query_hidden(ep.query_text)
         q_mid = manager.blocks[str(mid_layer)].project_q(h_qs[mid_layer].mean(dim=1), states1[mid_layer])
         q_vecs.append(q_mid.squeeze(0))
 
@@ -1601,9 +1622,9 @@ def evaluate_mc_titans_gpu(
             t_now=t_clock,
             force_write=(ep.kind in ("vivid", "rehearsed")),
         )
-        if ep.index in (22, 32):
+        if ep.index in (11, 26):
             t_reh = t_clock + 0.6
-            for reh_ep in [e for e in t3_eps if e.kind == "rehearsed"]:
+            for reh_ep in [e for e in t3_eps if e.kind == "rehearsed" and e.index <= ep.index]:
                 _, h_rql, _, _ = bb.extract_query_hidden(reh_ep.query_text)
                 for idx in manager.cfg.target_layers:
                     manager.forward_layer(idx, h_rql[idx], states3, t_now=t_reh, update_rehearsal=True)
@@ -1680,11 +1701,14 @@ def evaluate_b1_gpu(
         num_kv_heads=bb.num_kv_heads,
         head_dim=bb.head_dim,
         num_slots=4,
+        q_rank=min(64, max(1, bb.head_dim // 8)),
+        k_rank=min(64, max(1, bb.head_dim // 8)),
+        v_rank=min(32, max(1, bb.head_dim // 16)),
         rls_lambda=0.1,
         target_layers=GLOBAL_LAYERS,
     )
     memt = Gemma4MemTv23Manager(cfg).to(device=bb.dev, dtype=bb.compute_dt)
-    b1_steps = min(48, max(16, calib_steps // 3))
+    b1_steps = min(48, max(2, calib_steps // 3))
 
     # Brief calibration on meta items
     raw_eps = [e for e in build_meta_calibration_dataset(seed=seed, n_episodes=32) if not e.is_hard_negative][:12]
@@ -1739,7 +1763,7 @@ def evaluate_b1_gpu(
             return bb.memt_v23_hooks(memt, states1, q_inject_start=q_inj)
 
         for i, ep in enumerate(t1_eps):
-            q_feats, qs, qe = bb.extract_query_b1(ep.query_text)
+            q_feats, _qs, qe = bb.extract_query_b1(ep.query_text)
             hq_m, qn_m = q_feats[mid_layer]
             q_proj = memt.blocks[str(mid_layer)].project_q(hq_m, qn_m)
             q_vecs.append(q_proj.mean(dim=(0, 1, 2)))
@@ -1837,8 +1861,8 @@ def evaluate_b1_gpu(
         s_reh = 100.0 * sum(ret_by_kind["rehearsed"]) / max(1, len(ret_by_kind["rehearsed"]))
         s_mundane = 100.0 * sum(ret_by_kind["mundane_early"]) / max(1, len(ret_by_kind["mundane_early"]))
 
-    del memt
-    torch.cuda.empty_cache()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     return {
         "level": "B1: MemT-v2.3-RLS-MoH",
@@ -1866,17 +1890,22 @@ def run_gpu_pipeline(args: argparse.Namespace) -> dict[str, Any]:
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
     t0 = time.time()
-    vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
-    gpu_name = torch.cuda.get_device_name(0)
+    if torch.cuda.is_available():
+        vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
+        gpu_name = torch.cuda.get_device_name(0)
+        compute_dt = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    else:
+        vram_gb = 40.0
+        gpu_name = "CPU-Dummy"
+        compute_dt = torch.float32
     print(f"[KT-Nuance-v1] GPU={gpu_name} ({vram_gb:.1f} GB) | transformers={transformers.__version__} | model={args.model_id}", flush=True)
 
     tok = AutoTokenizer.from_pretrained(args.model_id)
-    compute_dt = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
     if vram_gb >= 35.0:
         model = AutoModelForCausalLM.from_pretrained(
-            args.model_id, dtype=torch.bfloat16, device_map={"": 0}, attn_implementation="sdpa"
+            args.model_id, dtype=compute_dt, device_map={"": 0} if torch.cuda.is_available() else None, attn_implementation="sdpa"
         )
-        quant_mode = "bfloat16"
+        quant_mode = "bfloat16" if torch.cuda.is_available() else "cpu_float32"
     else:
         bnb_cfg = BitsAndBytesConfig(
             load_in_4bit=True,
@@ -1899,7 +1928,9 @@ def run_gpu_pipeline(args: argparse.Namespace) -> dict[str, Any]:
     print(f"[KT-Nuance-v1] Steering source: {bb.steering_source} | span={bb.steering_span}", flush=True)
 
     cfg_m1 = MCTitansConfig(hidden_size=bb.hidden_size, use_capsules=False, target_layers=GLOBAL_LAYERS)
-    cfg_m2 = MCTitansConfig(hidden_size=bb.hidden_size, use_capsules=True, max_capsules=8, target_layers=GLOBAL_LAYERS)
+    cfg_m2 = MCTitansConfig(
+        hidden_size=bb.hidden_size, use_capsules=True, max_capsules=12, tau_cache=0.20, target_layers=GLOBAL_LAYERS
+    )
 
     mgr_m1 = Gemma4MCTitansManager(cfg_m1).to(device=dev)
     calib_m1 = run_meta_calibration_gpu(mgr_m1, bb, steps=args.calib_steps, seed=args.seed)
@@ -1955,7 +1986,8 @@ def main() -> None:
             mlp_hidden=32,
             adapter_hidden=32,
             use_capsules=True,
-            max_capsules=8,
+            max_capsules=12,
+            tau_cache=0.20,
             target_layers=GLOBAL_LAYERS,
         )
         mgr_m1 = Gemma4MCTitansManager(cfg_m1)

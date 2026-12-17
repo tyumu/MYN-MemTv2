@@ -39,17 +39,19 @@ class MCTitansConfig:
     mlp_hidden: int = 512
     adapter_hidden: int = 512
     use_capsules: bool = True  # False -> M1 (Single Fast-MLP), True -> M2 (+SSC Capsules)
-    max_capsules: int = 8
-    num_prototypes: int = 4
+    max_capsules: int = 12
+    num_prototypes: int = 32
     top_k_capsules: int = 2
     # Write gate & YAAD / Titans hyperparameters
     tau_write: float = 0.25
     write_bias_init: float = -0.5
-    eta_max: float = 0.08
-    delta_0: float = 0.5
+    eta_max: float = 0.25
+    delta_0: float = 0.35
+    inner_steps: int = 5
+    cap_eta: float = 0.30
     lambda_decay: float = 0.02
     gamma_omega: float = 0.95
-    tau_omega: float = 0.05
+    tau_omega: float = 5e-4
     omega_tag_thr: float = 0.55
     ema_k_decay: float = 0.99
     # Vividness V_e hyperparameters
@@ -63,7 +65,7 @@ class MCTitansConfig:
     gamma_mem: float = 1.2
     b_u: float = 1.0
     # Capsule / Power-law / Spacing effect hyperparameters
-    tau_cache: float = 0.45
+    tau_cache: float = 0.20
     tau_forget: float = 0.10
     t0_days: float = 2.0
     beta_init: float = 0.35
@@ -242,13 +244,12 @@ class MCTitansState:
 
 
 def fast_mlp_forward(x: torch.Tensor, w: FastMLPWeights, eps: float = 1e-5) -> torch.Tensor:
-    """Evaluate 3-layer nonlinear Fast-MLP with residual connection: x [..., D] -> [..., D]."""
+    """Evaluate 3-layer nonlinear Fast-MLP: x [..., D] -> [..., D]."""
     x_f = x.float()
     h1 = F.silu(F.linear(x_f, w.w1))
     h1_ln = F.layer_norm(h1, (h1.shape[-1],), weight=w.ln_w, bias=w.ln_b, eps=eps)
     h2 = F.silu(F.linear(h1_ln, w.w2))
-    out = F.linear(h2, w.w3)
-    return x_f + out
+    return F.linear(h2, w.w3)
 
 
 def yaad_huber_loss(pred: torch.Tensor, target: torch.Tensor, delta: float) -> torch.Tensor:
@@ -351,7 +352,7 @@ class MCTitansYAADBlock(nn.Module):
         self.init_ln_b = nn.Parameter(torch.zeros(cfg.mlp_hidden))
         nn.init.kaiming_uniform_(self.init_w1, a=math.sqrt(5))
         nn.init.kaiming_uniform_(self.init_w2, a=math.sqrt(5))
-        nn.init.zeros_(self.init_w3)  # Delta-M starts at 0 -> initial Fast-MLP is identity
+        nn.init.orthogonal_(self.init_w3, gain=0.15)
 
         # 3. Sparse Write Gate (ReLU hard-threshold)
         self.write_gate_proj = nn.Linear(cfg.hidden_size, 1, bias=True)
@@ -417,7 +418,7 @@ class MCTitansYAADBlock(nn.Module):
                 state.mu_k_initialized = True
         k_centered = k_raw - state.mu_k_ema.to(k_raw.device)
         k = F.normalize(k_centered, p=2, dim=-1, eps=self.cfg.eps)
-        v = self.v_norm(self.psi_v(h_exp))
+        v = F.normalize(self.psi_v(h_exp).float(), p=2, dim=-1, eps=self.cfg.eps)
         return k, v
 
     def compute_sparse_write_gate(self, h_cue: torch.Tensor) -> torch.Tensor:
@@ -433,11 +434,14 @@ class MCTitansYAADBlock(nn.Module):
         v: torch.Tensor,
         delta: float,
         create_graph: bool = False,
+        init_weights: FastMLPWeights | None = None,
     ) -> tuple[FastMLPWeights, torch.Tensor, torch.Tensor]:
         with torch.enable_grad():
             w_req = tuple(t.detach().requires_grad_(True) if not t.requires_grad else t for t in weights.as_tuple())
             w_obj = FastMLPWeights.from_tuple(w_req)
             pred = fast_mlp_forward(k, w_obj, eps=self.cfg.eps)
+            if init_weights is not None:
+                pred = pred - fast_mlp_forward(k, init_weights, eps=self.cfg.eps).detach()
             loss = yaad_huber_loss(pred, v, delta=delta)
             mem_err = float(torch.linalg.vector_norm(pred.detach() - v.detach(), dim=-1).mean().item())
             grads = torch.autograd.grad(
@@ -452,15 +456,17 @@ class MCTitansYAADBlock(nn.Module):
     def _update_prototypes(
         protos: torch.Tensor, k_vec: torch.Tensor, max_p: int
     ) -> torch.Tensor:
-        """Maintain up to P=4 representative unit-norm prototypes via farthest-point/EMA."""
+        """Maintain up to P=32 representative unit-norm prototypes with FIFO replacement when full."""
         k_unit = F.normalize(k_vec.detach().float().reshape(-1, k_vec.shape[-1]).mean(dim=0, keepdim=True), p=2, dim=-1)
         if protos.shape[0] == 0:
             return k_unit
         sims = (protos @ k_unit.T).squeeze(-1)
         best_idx = int(torch.argmax(sims).item())
         best_sim = float(sims[best_idx].item())
-        if protos.shape[0] < max_p and best_sim < 0.85:
-            return torch.cat([protos, k_unit], dim=0)
+        if best_sim < 0.90:
+            if protos.shape[0] < max_p:
+                return torch.cat([protos, k_unit], dim=0)
+            return torch.cat([protos[1:], k_unit], dim=0)
         # EMA refresh of closest prototype
         updated = protos.clone()
         updated[best_idx] = F.normalize(0.7 * protos[best_idx] + 0.3 * k_unit.squeeze(0), p=2, dim=-1)
@@ -559,45 +565,55 @@ class MCTitansYAADBlock(nn.Module):
         eta_t = cfg.eta_max * g_val * (0.15 + 0.85 * v_e)
         delta_t = cfg.delta_0 * (1.0 + 2.0 * v_e)
         beta_t = 0.6 + 0.3 * v_e
-
-        grads, loss_t, mem_surp = self._yaad_grads(state.weights, k.detach(), v.detach(), delta=delta_t)
-
-        # Titans Surprise Momentum + MIRAS Elastic Retention
-        new_mom_tensors: list[torch.Tensor] = []
-        new_w_tensors: list[torch.Tensor] = []
-        new_omega_tensors: list[torch.Tensor] = []
-        new_star_tensors: list[torch.Tensor] = []
-
         decay_base = cfg.lambda_decay * (1.0 - v_e)
-        for theta, mom, grad, om, star in zip(
-            state.weights.as_tuple(),
-            state.momentum.as_tuple(),
-            grads.as_tuple(),
-            state.omega.as_tuple(),
-            state.theta_star.as_tuple(),
-            strict=True,
-        ):
-            u_next = beta_t * mom - eta_t * grad
-            om_tilde = om / (om + cfg.tau_omega)
-            elastic_pull = decay_base * ((1.0 - om_tilde) * theta + om_tilde * (theta - star))
-            theta_next = theta - elastic_pull + u_next
+        k_det = k.detach()
+        v_det = v.detach()
 
-            if v_e >= cfg.omega_tag_thr:
-                om_next = cfg.gamma_omega * om + v_e * (grad * grad)
-                star_next = theta_next.detach().clone()
-            else:
-                om_next = om
-                star_next = star
+        loss_t = torch.tensor(0.0, device=k.device)
+        mem_surp = torch.tensor(0.0, device=k.device)
+        for inner_i in range(max(1, cfg.inner_steps)):
+            grads, loss_t, mem_surp = self._yaad_grads(
+                state.weights, k_det, v_det, delta=delta_t, init_weights=state.init_weights
+            )
+            new_mom_tensors: list[torch.Tensor] = []
+            new_w_tensors: list[torch.Tensor] = []
+            new_omega_tensors: list[torch.Tensor] = []
+            new_star_tensors: list[torch.Tensor] = []
+            is_last = inner_i == max(1, cfg.inner_steps) - 1
 
-            new_mom_tensors.append(u_next.detach())
-            new_w_tensors.append(theta_next.detach())
-            new_omega_tensors.append(om_next.detach())
-            new_star_tensors.append(star_next.detach())
+            for theta, mom, grad, om, star in zip(
+                state.weights.as_tuple(),
+                state.momentum.as_tuple(),
+                grads.as_tuple(),
+                state.omega.as_tuple(),
+                state.theta_star.as_tuple(),
+                strict=True,
+            ):
+                om_tilde = om / (om + cfg.tau_omega)
+                eff_grad = grad * (1.0 - 0.85 * om_tilde) if v_e < cfg.omega_tag_thr else grad
+                u_next = beta_t * mom - eta_t * eff_grad
+                elastic_pull = (decay_base / max(1, cfg.inner_steps)) * (
+                    (1.0 - om_tilde) * theta + om_tilde * (theta - star)
+                )
+                theta_next = theta - elastic_pull + u_next
 
-        state.weights = FastMLPWeights.from_tuple(tuple(new_w_tensors))
-        state.momentum = FastMLPWeights.from_tuple(tuple(new_mom_tensors))
-        state.omega = FastMLPWeights.from_tuple(tuple(new_omega_tensors))
-        state.theta_star = FastMLPWeights.from_tuple(tuple(new_star_tensors))
+                if is_last and v_e >= cfg.omega_tag_thr:
+                    om_next = cfg.gamma_omega * om + v_e * (grad * grad)
+                    star_next = theta_next.detach().clone()
+                else:
+                    om_next = om
+                    star_next = star
+
+                new_mom_tensors.append(u_next.detach())
+                new_w_tensors.append(theta_next.detach())
+                new_omega_tensors.append(om_next.detach())
+                new_star_tensors.append(star_next.detach())
+
+            state.weights = FastMLPWeights.from_tuple(tuple(new_w_tensors))
+            state.momentum = FastMLPWeights.from_tuple(tuple(new_mom_tensors))
+            state.omega = FastMLPWeights.from_tuple(tuple(new_omega_tensors))
+            state.theta_star = FastMLPWeights.from_tuple(tuple(new_star_tensors))
+
         state.live_prototypes = self._update_prototypes(
             state.live_prototypes, k, cfg.num_prototypes
         )
@@ -605,8 +621,9 @@ class MCTitansYAADBlock(nn.Module):
 
         cap_created = 0.0
         if cfg.use_capsules and v_e >= cfg.tau_cache:
-            cap_eta = cfg.eta_max * (0.5 + 0.5 * v_e) * min(1.0, 128.0 / self.mlp_hidden)
-            cap_w = self._fit_capsule_weights(state.init_weights, k.detach(), v.detach(), cap_eta, delta_t)
+            cap_w = self._fit_capsule_weights(
+                state.init_weights, k_det, v_det, cfg.cap_eta, delta_t, steps=6
+            )
             k_cent = F.normalize(k.detach().float().reshape(-1, self.d_mem).mean(dim=0), p=2, dim=-1)
             cap = EpisodeCapsule(
                 capsule_id=state.next_capsule_id,
@@ -641,12 +658,12 @@ class MCTitansYAADBlock(nn.Module):
         v: torch.Tensor,
         cap_eta: float,
         delta: float,
-        steps: int = 3,
+        steps: int = 6,
     ) -> FastMLPWeights:
         """Fit a dedicated fast-weight capsule from init_weights using dimension-safe YAAD steps."""
         cap_w = init_weights.clone()
         for _ in range(steps):
-            c_grads, _, _ = self._yaad_grads(cap_w, k, v, delta=delta)
+            c_grads, _, _ = self._yaad_grads(cap_w, k, v, delta=delta, init_weights=init_weights)
             cap_w = FastMLPWeights.from_tuple(
                 tuple(t - cap_eta * g for t, g in zip(cap_w.as_tuple(), c_grads.as_tuple(), strict=True))
             )
@@ -664,8 +681,8 @@ class MCTitansYAADBlock(nn.Module):
         """Compute N-invariant Z-normalized prototype margin + delta_r readout gate."""
         if protos.shape[0] == 0:
             zeros = q.new_zeros(q.shape[:-1], dtype=torch.float32)
-            r_out = fast_mlp_forward(q, weights, eps=self.cfg.eps)
-            return zeros, zeros, zeros, r_out
+            r_delta = torch.zeros_like(q, dtype=torch.float32)
+            return zeros, zeros, zeros, r_delta
 
         # q: [..., d_mem], protos: [P, d_mem]
         sims = torch.matmul(q.float(), protos.t().to(q.device))  # [..., P]
@@ -674,13 +691,14 @@ class MCTitansYAADBlock(nn.Module):
 
         r_cur = fast_mlp_forward(q, weights, eps=self.cfg.eps)
         r_init = fast_mlp_forward(q, init_weights, eps=self.cfg.eps)
-        delta_r = torch.linalg.vector_norm(r_cur - r_init, dim=-1)
+        r_delta = r_cur - r_init
+        delta_r = torch.linalg.vector_norm(r_delta, dim=-1)
 
         feats = torch.stack([z_margin, delta_r, raw_max_cos], dim=-1)
         mlp_dt = self.read_gate_mlp[0].weight.dtype
         gate_logit = self.read_gate_mlp(feats.to(mlp_dt)).float().squeeze(-1)
         lam = torch.sigmoid(gate_logit)
-        return lam, z_margin, delta_r, r_cur
+        return lam, z_margin, delta_r, r_delta
 
     def update_bg_stats(
         self,
@@ -741,7 +759,7 @@ class MCTitansYAADBlock(nn.Module):
         cap_hits = 0
 
         if cfg.use_capsules and state.capsules:
-            cap_scores: list[tuple[float, int, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]] = []
+            cap_scores: list[tuple[float, int, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, float]] = []
             for idx, cap in enumerate(state.capsules):
                 act = cap.activity(t_now, cfg.t0_days)
                 if act < cfg.tau_forget:
@@ -751,10 +769,11 @@ class MCTitansYAADBlock(nn.Module):
                 )
                 eff_gate = lam_c * act
                 score = float(eff_gate.max().item())
-                cap_scores.append((score, idx, eff_gate, z_c, dr_c, r_c))
+                lam_c_max = float(lam_c.max().item())
+                cap_scores.append((score, idx, eff_gate, z_c, dr_c, r_c, lam_c_max))
 
             cap_scores.sort(key=lambda x: x[0], reverse=True)
-            for score, idx, eff_gate, z_c, dr_c, r_c in cap_scores[: cfg.top_k_capsules]:
+            for _score, idx, eff_gate, z_c, dr_c, r_c, lam_c_max in cap_scores[: cfg.top_k_capsules]:
                 total_r = total_r + eff_gate.unsqueeze(-1) * r_c
                 total_w = total_w + eff_gate.unsqueeze(-1)
                 best_gate = torch.maximum(best_gate, eff_gate)
@@ -762,14 +781,14 @@ class MCTitansYAADBlock(nn.Module):
                 best_dr = torch.maximum(best_dr, dr_c)
 
                 # Spacing-effect rehearsal & affective reconsolidation on hit
-                if update_rehearsal and score > cfg.tau_hit:
+                if update_rehearsal and lam_c_max > cfg.tau_hit:
                     cap_hits += 1
                     cap = state.capsules[idx]
                     dt = max(0.0, float(t_now) - cap.last_t)
                     freshness = (1.0 + dt / cfg.t0_days) ** (-cap.beta)
                     cap.strength = min(
                         1.0,
-                        cap.strength + cfg.kappa_reh * (1.0 - cap.strength) * score * (1.0 - freshness),
+                        cap.strength + cfg.kappa_reh * (1.0 - cap.strength) * lam_c_max * (1.0 - freshness),
                     )
                     if dt >= cfg.min_spacing_dt:
                         cap.spaced_hits += 1
@@ -784,8 +803,10 @@ class MCTitansYAADBlock(nn.Module):
                         eta_r = cfg.eta_recon * min(1.0, a_now)
                         h_pool = h.detach().mean(dim=-2) if h.dim() == 3 else h.detach()
                         q_pool = q.detach().mean(dim=-2) if q.dim() == 3 else q.detach()
-                        v_now = self.v_norm(self.psi_v(h_pool)).detach()
-                        r_grads, _, _ = self._yaad_grads(cap.weights, q_pool, v_now, delta=cfg.delta_0)
+                        v_now = F.normalize(self.psi_v(h_pool).float(), p=2, dim=-1, eps=cfg.eps).detach()
+                        r_grads, _, _ = self._yaad_grads(
+                            cap.weights, q_pool, v_now, delta=cfg.delta_0, init_weights=state.init_weights
+                        )
                         cap.weights = FastMLPWeights.from_tuple(
                             tuple(
                                 t - eta_r * g
@@ -800,7 +821,8 @@ class MCTitansYAADBlock(nn.Module):
                 w_obj = FastMLPWeights.from_tuple(w_req)
                 rc = fast_mlp_forward(q_pool, w_obj, eps=cfg.eps)
                 ri = fast_mlp_forward(q_pool, state.init_weights, eps=cfg.eps).detach()
-                l_fisher = 0.5 * (rc - ri).pow(2).sum(dim=-1).mean()
+                r_delta_live = rc - ri
+                l_fisher = 0.5 * r_delta_live.pow(2).sum(dim=-1).mean()
                 f_grads = torch.autograd.grad(l_fisher, w_req, allow_unused=False)
             state.omega = FastMLPWeights.from_tuple(
                 tuple(om + 0.5 * (g.detach() * g.detach()) for om, g in zip(state.omega.as_tuple(), f_grads, strict=True))
@@ -810,8 +832,9 @@ class MCTitansYAADBlock(nn.Module):
             )
             if cfg.use_capsules and cap_hits == 0:
                 k_cent = F.normalize(q_pool.squeeze(0), p=2, dim=-1)
-                cap_eta = cfg.eta_max * 0.75 * min(1.0, 128.0 / self.mlp_hidden)
-                cap_w = self._fit_capsule_weights(state.init_weights, q_pool, rc.detach(), cap_eta, cfg.delta_0)
+                cap_w = self._fit_capsule_weights(
+                    state.init_weights, q_pool, r_delta_live.detach(), cfg.cap_eta, cfg.delta_0, steps=6
+                )
                 cap = EpisodeCapsule(
                     capsule_id=state.next_capsule_id,
                     weights=cap_w.detach(),
