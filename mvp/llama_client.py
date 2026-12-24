@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 import urllib.request
+from collections.abc import Mapping
 from typing import Any
 
 from mvp.ports import ChatResult
@@ -47,7 +48,13 @@ class LlamaServerClient:
         cache_prompt: bool = True,
         id_slot: int = 0,
         enable_thinking: bool = False,
+        steering_axes: Mapping[str, float] | None = None,
+        steer_from_message_idx: int | None = None,
+        enable_lora: bool = True,
     ) -> ChatResult:
+        # llama-server does not support per-request dynamic steering or LoRA toggle;
+        # extra parameters are accepted for LLMGateway protocol compatibility.
+        _ = (steering_axes, steer_from_message_idx, enable_lora)
         payload: dict[str, Any] = {
             "messages": messages,
             "max_tokens": max_tokens,

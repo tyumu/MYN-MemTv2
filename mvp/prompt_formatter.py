@@ -14,6 +14,8 @@ from mvp.ports import MemoryRecord
 # Persona-free / tone-free structural constraint (no roleplay, no fixed refusal phrase).
 SCOPED_SYS_RULES = (
     "<memory_state> および <memory_update> には既知の事実が記録されている。"
+    "同一の人物・対象・属性について <memory_state> と <memory_update> の内容が異なる場合は、"
+    "<memory_update> を最新の事実として優先すること。"
     "記録と矛盾する内容や、記載のない人物・属性を事実として捏造しないこと。"
     "記憶に依存しない話題はその制約を受けない。"
 )
