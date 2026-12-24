@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import statistics
 import sys
 import tempfile
@@ -42,6 +43,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from mvp.affect_engine import compute_activation
 from mvp.embedding_provider import EmbeddingGemma2Provider, cosine_similarity
 from mvp.eval_issue22_exl3_rtx3060 import (
     EXTRA_LONG_CHAT_TURNS,
@@ -51,7 +53,7 @@ from mvp.exl3_gateway import ExLlamaV3Gateway
 from mvp.memory_store import MemoryStore
 from mvp.orchestrator import SessionOrchestrator
 from mvp.ports import RuntimeFingerprint
-from mvp.smoke_test_rtx3060 import LIVE_CHAT_TURNS, NOISE_FILLER_LINES, is_false_refusal
+from mvp.smoke_test_rtx3060 import LIVE_CHAT_TURNS, NOISE_FILLER_LINES
 
 
 def _build_peft_lora_dir(
@@ -96,10 +98,10 @@ def _build_peft_lora_dir(
     tensors = {}
     nonzero_applied = 0
     for key, in_f, out_f in specs:
-        # Apply controlled non-zero perturbation across upper layers' o_proj when requested
-        # so the LoRA demonstrably shifts greedy output while keeping text fluent.
+        # Apply controlled non-zero perturbation strictly on 8 SWA SlidingAttention layers' o_proj
+        # (excluding Global layers 5,11,17,23,29,35,41,47) to directly prove SWA Decode LoRA works!
         if nonzero_seed is not None and nonzero_scale > 0.0 and key.endswith(".self_attn.o_proj") and any(
-            f".layers.{L}." in key for L in (36, 38, 40, 42, 44, 45, 46, 47)
+            f".layers.{L}." in key for L in (36, 38, 39, 40, 42, 43, 44, 46)
         ):
             a_w = gw._torch.randn((rank, in_f), generator=gen, dtype=gw._torch.float32) * 0.06
             b_w = gw._torch.randn((out_f, rank), generator=gen, dtype=gw._torch.float32) * nonzero_scale
@@ -172,6 +174,38 @@ def _calibrate_japanese_embedding_scores(emb: EmbeddingGemma2Provider) -> dict[s
     }
 
 
+def _benchmark_5k_vector_search(tmp_root: Path, dim: int = 256) -> dict[str, Any]:
+    """Primary-evidence 5,000-fact 256d cosine search benchmark (cold cache build + warm steady-state)."""
+    st = MemoryStore(tmp_root / "bench_5k_search.db")
+    try:
+        rng = random.Random(42)
+        for i in range(5000):
+            vec = [rng.uniform(-1.0, 1.0) for _ in range(dim)]
+            st.add_fact(f"事実{i}", entity=f"E{i % 200}", attr=f"a{i % 25}", value=str(i), embedding=vec)
+        q = [rng.uniform(-1.0, 1.0) for _ in range(dim)]
+        t0 = time.perf_counter()
+        hits_cold = st.search_similar_facts(q, top_k=8)
+        cold_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        warm_times: list[float] = []
+        for _ in range(10):
+            t1 = time.perf_counter()
+            hits_warm = st.search_similar_facts(q, top_k=8)
+            warm_times.append((time.perf_counter() - t1) * 1000.0)
+        return {
+            "num_facts": 5000,
+            "dim": dim,
+            "cold_ms": cold_ms,
+            "warm_median_ms": round(statistics.median(warm_times), 2),
+            "warm_min_ms": round(min(warm_times), 2),
+            "warm_max_ms": round(max(warm_times), 2),
+            "hits": len(hits_warm),
+            "top1_match": bool(hits_cold and hits_warm and hits_cold[0][0].id == hits_warm[0][0].id),
+            "sub_10ms_pass": statistics.median(warm_times) < 10.0,
+        }
+    finally:
+        st.close()
+
+
 def run_strict_e2e(
     *,
     bench_path: Path,
@@ -205,10 +239,12 @@ def run_strict_e2e(
 
     with tempfile.TemporaryDirectory() as tmpd:
         tmp_root = Path(tmpd)
+        search_5k_bench = _benchmark_5k_vector_search(tmp_root, dim=emb_dim)
 
         # ------------------------------------------------------------------
-        # Phase 1 (Carbon Audit C-1): Real NON-ZERO LoRA toggle & KV isolation proof
-        # Also verifies ExLlamaV3 1.5.4 Decode fast-path bypass (decode_lora_calls > 0).
+        # Phase 1 (Carbon Audit C-1 & Round 2 CRITICAL-1, WARNING-1):
+        # Real SWA-ONLY NON-ZERO LoRA Decode proof (all 96 blocks / 328 Linears)
+        # + >=256-tok cross-LoRA `cache_prompt=False` isolation proof.
         # ------------------------------------------------------------------
         from exllamav3.modules.linear import Linear as _ExlLinear
 
@@ -216,9 +252,17 @@ def run_strict_e2e(
             {"role": "system", "content": "簡潔に日本語で答えてください。"},
             {"role": "user", "content": "休日の午後にリフレッシュするおすすめの方法を1つ教えてください。"},
         ]
+        long_prefix_block = "\n".join(
+            f"参考メモ#{i}: ローカルAI環境ではVRAM管理とキャッシュ分離が重要である。" for i in range(1, 26)
+        )
+        long_probe_msgs = [
+            {"role": "system", "content": f"簡潔に日本語で答えてください。\n{long_prefix_block}"},
+            {"role": "user", "content": "休日の午後にリフレッシュするおすすめの方法を1つ教えてください。"},
+        ]
         r_base_no_lora = gw.chat(probe_msgs, max_tokens=48, temperature=0.0, enable_lora=True)
+        r_long_base = gw.chat(long_probe_msgs, max_tokens=48, temperature=0.0, enable_lora=True, cache_prompt=False)
 
-        # Attach a real non-zero r=16 LoRA (scale=0.025 yields fluent distinct Japanese output)
+        # Attach a real non-zero r=16 LoRA strictly on 8 SWA SlidingAttention layers (NO Global layers!)
         nz_dir = tmp_root / "lora_nonzero_probe"
         nz_meta = _build_peft_lora_dir(gw, nz_dir, rank=16, nonzero_seed=12345, nonzero_scale=0.025)
         nz_lora = gw.attach_lora(nz_dir, lora_scaling=1.0)
@@ -249,6 +293,13 @@ def run_strict_e2e(
             lora_trace["prefill"] = lora_trace["decode"] = 0
             r_nz_on_2 = gw.chat(probe_msgs, max_tokens=48, temperature=0.0, enable_lora=True)
             trace_on_2 = dict(lora_trace)
+
+            # Round 2 WARNING-1 proof: populate >=256-tok prefix with LoRA ON (`cache_prompt=True`),
+            # then run SAME >=256-tok prompt with `enable_lora=False, cache_prompt=False`.
+            r_long_on = gw.chat(long_probe_msgs, max_tokens=48, temperature=0.0, enable_lora=True, cache_prompt=True)
+            stats_before_long_off = gw.gen.get_cache_stats()
+            r_long_off = gw.chat(long_probe_msgs, max_tokens=48, temperature=0.0, enable_lora=False, cache_prompt=False)
+            stats_after_long_off = gw.gen.get_cache_stats()
         finally:
             _ExlLinear.apply_lora = _orig_apply_lora
 
@@ -256,15 +307,24 @@ def run_strict_e2e(
         gw.unload_lora(nz_lora)
         r_after_unload = gw.chat(probe_msgs, max_tokens=48, temperature=0.0, enable_lora=True)
 
+        n_target = int(nz_meta["num_target_linears"])
         phase1_nonzero_lora = {
             "meta": nz_meta,
+            "swa_only_nonzero_layers": [36, 38, 39, 40, 42, 43, 44, 46],
             "cache_cleared_on_attach": cache_after_attach.get("cached_tokens", -1) == 0,
             "lora_eager_blocks_on": r_nz_on_1.raw.get("lora_eager_blocks", 0),
             "lora_eager_blocks_after_unload": r_after_unload.raw.get("lora_eager_blocks", -1),
+            "all_96_blocks_eager": r_nz_on_1.raw.get("lora_eager_blocks", 0) == 96,
             "trace_on_1": trace_on_1,
             "trace_off": trace_off,
             "trace_on_2": trace_on_2,
             "decode_lora_applied": trace_on_1["decode"] > 0 and trace_on_2["decode"] > 0,
+            "decode_all_328_linears_per_step": (
+                trace_on_1["decode"] > 0
+                and trace_on_1["decode"] % n_target == 0
+                and trace_on_2["decode"] > 0
+                and trace_on_2["decode"] % n_target == 0
+            ),
             "off_zero_lora_calls": trace_off["prefill"] == 0 and trace_off["decode"] == 0,
             "base_no_lora_pred": r_base_no_lora.content,
             "nonzero_lora_on_1_pred": r_nz_on_1.content,
@@ -275,6 +335,15 @@ def run_strict_e2e(
             "lora_off_exact_matches_base": r_nz_off.content == r_base_no_lora.content,
             "lora_on_recovers_exact": r_nz_on_2.content == r_nz_on_1.content,
             "unload_recovers_base_exact": r_after_unload.content == r_base_no_lora.content,
+            "long_prefix_cross_lora_isolation": {
+                "prompt_tokens": r_long_on.raw.get("prompt_tokens", 0),
+                "long_off_cached_tokens": r_long_off.cache_n,
+                "long_off_matches_base": r_long_off.content == r_long_base.content,
+                "long_on_differs_from_base": r_long_on.content != r_long_base.content,
+                "free_tokens_before_off": stats_before_long_off.get("free_tokens", -1),
+                "free_tokens_after_off": stats_after_long_off.get("free_tokens", -1),
+                "zero_page_leak": stats_after_long_off.get("free_tokens", -1) == stats_before_long_off.get("free_tokens", -2),
+            },
         }
 
         # Attach dual r=16 LoRAs (skeleton + growth) for realistic 12GB VRAM stress
@@ -329,10 +398,11 @@ def run_strict_e2e(
                         embedding=emb_kanazawa,
                     )
                     fp_ab = RuntimeFingerprint(llama_build="exl3-1.5.4", model_sha256="exl3", n_ctx=max_num_tokens)
-                    # ZERO threshold overrides: uses production EmbeddingGemma 2 calibration defaults!
+                    # ZERO overrides: uses production EmbeddingGemma 2 thresholds AND default afterglow_gain!
                     orch_ab = SessionOrchestrator(
-                        st, gw, slot_manager=None, fingerprint=fp_ab, embedder=emb, afterglow_gain=0.85
+                        st, gw, slot_manager=None, fingerprint=fp_ab, embedder=emb
                     )
+                    used_afterglow_gain = orch_ab.afterglow_gain
                     try:
                         gw.reset_cache()
                         orch_ab.ensure_base_ready()
@@ -358,6 +428,7 @@ def run_strict_e2e(
             phase2_colorless_afterglow_ab = {
                 "colorless_texts": [colorless_cafe, colorless_kanazawa],
                 "default_thresholds_used": True,
+                "afterglow_gain": used_afterglow_gain,
                 "runs": ab_runs,
                 "neutral_false_trigger_zero": ab_runs["afterglow_ON_silent"][0]["afterglow_axes"] == {},
                 "cafe_on_vs_off_changed": ab_runs["afterglow_ON_silent"][1]["pred"] != ab_runs["afterglow_OFF_control"][1]["pred"],
@@ -458,37 +529,46 @@ def run_strict_e2e(
                             }
                         )
 
-                # Append long conversational turns to push active context to ~8,800-9,100 tok (right below 9.5k!)
+                # Append long conversational turns adaptively to land cleanly in [9,000, 9,350) tok
+                # WITHOUT prematurely crossing soft_token_limit=9,500!
                 pad_idx = 0
-                while orch.last_total_tokens < 8700 and pad_idx < 40:
-                    u_pad, a_pad = turn_pool[(turn_no + pad_idx) % len(turn_pool)]
-                    orch.history.append({"role": "user", "content": f"[長尺履歴#{pad_idx + 1}] {u_pad}"})
-                    orch.history.append({"role": "assistant", "content": a_pad})
-                    pad_idx += 1
-                    # Periodically sync real token count via a live turn
-                    if pad_idx % 12 == 0 or pad_idx >= 36:
-                        turn_no += 1
-                        r = orch.chat_turn(
-                            f"[T{turn_no}] 続きの話題として、そばアレルギーの話もさっきしたよね。次の作業に進もう。",
-                            max_tokens=40,
-                            temperature=0.7,
-                            state_axes={"curious": 1.2},
-                        )
-                        if orch.last_total_tokens >= 8700:
-                            break
+                while orch.last_total_tokens < 8950 and pad_idx < 72:
+                    if orch.last_total_tokens < 7400:
+                        step_pairs = 8
+                    elif orch.last_total_tokens < 8350:
+                        step_pairs = 3
+                    else:
+                        step_pairs = 1
+                    for _ in range(step_pairs):
+                        u_pad, a_pad = turn_pool[(turn_no + pad_idx) % len(turn_pool)]
+                        orch.history.append({"role": "user", "content": f"[長尺履歴#{pad_idx + 1}] {u_pad}"})
+                        orch.history.append({"role": "assistant", "content": a_pad})
+                        pad_idx += 1
+                    turn_no += 1
+                    r = orch.chat_turn(
+                        f"[T{turn_no}] 続きの話題として、そばアレルギーの話もさっきしたよね。次の作業に進もう。",
+                        max_tokens=32,
+                        temperature=0.7,
+                        state_axes={"curious": 1.2},
+                    )
+                    if orch.last_total_tokens >= 8950:
+                        break
 
-                # Measure pre-BG cached tokens at 9k high-fill!
+                # Measure pre-BG cached tokens & free_tokens at >=9,000 tok high-fill (reseed_count == 0)!
                 turn_no += 1
                 r_pre_9k = orch.chat_turn(
                     f"[T{turn_no}] さっきまでの流れを整理しつつ、次にやることを確認しよう。",
-                    max_tokens=32,
+                    max_tokens=24,
                     temperature=0.0,
                     state_axes={},
                 )
                 pre_9k_cached = r_pre_9k.cache_n
+                pre_9k_reseed_count = orch.reseed_count
+                cache_stats_pre_bg = gw.gen.get_cache_stats()
                 tel_at_9k = query_self_gpu_telemetry()
 
-                # Run 3 production MemoryExtractor jobs back-to-back at 9k+ high fill (tight free KV!)
+                # Run 3 production MemoryExtractor jobs + 7 autonomous idle thought jobs (10 consecutive
+                # `cache_prompt=False` background jobs) at >=9k fill to prove ZERO page leak & ZERO eviction!
                 bg_scripts = [
                     ("bg_9k_add_ow", "カズキのロッカー番号は7412番じゃなくて8080番に変わったよ。", "了解、8080番だね。", "ADD"),
                     ("bg_9k_delete", "ごめん、さっきのそばアレルギーの件は勘違いだったから記憶から消しておいて。", "了解、消しておくね。", "DELETE"),
@@ -514,7 +594,32 @@ def run_strict_e2e(
                         }
                     )
 
-                # Immediately resume 9k+ chat WITHOUT re-prefill loss! (Carbon Audit W-3)
+                idle_bg_runs = 7
+                idle_bg_cached_hits = 0
+                for idx_bg in range(idle_bg_runs):
+                    idle_res = orch.submit_background_job(
+                        lambda g, n=idx_bg: g.chat(
+                            [
+                                {"role": "system", "content": "自律思考メモを1文で簡潔に出力してください。"},
+                                {
+                                    "role": "user",
+                                    "content": f"アイドル周期#{n + 1}: " + ("現在の観測と次行動の候補を整理する。" * 14),
+                                },
+                            ],
+                            max_tokens=16,
+                            temperature=0.0,
+                            cache_prompt=False,
+                            enable_thinking=False,
+                            steering_axes=None,
+                            enable_lora=False,
+                        )
+                    )
+                    idle_bg_cached_hits += idle_res.cache_n
+
+                # Immediately resume >=9k chat WITHOUT re-prefill loss! (Carbon Audit W-3, Round 2 W-1)
+                cache_stats_post_bg = gw.gen.get_cache_stats()
+                bg_free_tokens_before = int(cache_stats_pre_bg.get("free_tokens", -1))
+                bg_free_tokens_after = int(cache_stats_post_bg.get("free_tokens", -1))
                 turn_no += 1
                 r_post_9k = orch.chat_turn(base_facts[0]["query"], max_tokens=32, temperature=0.0, state_axes={})
                 prefix_survived_at_9k = r_post_9k.cache_n >= int(pre_9k_cached * 0.95)
@@ -537,7 +642,7 @@ def run_strict_e2e(
                 base_has_8080 = "8080" in orch.base_system_prompt
                 base_has_soba = "そば" in orch.base_system_prompt
                 summary_has_soba = "そば" in summary_after_maint
-                zombie_free_allergy = ("そば" not in r_after_del_allergy.content) or is_false_refusal(r_after_del_allergy.content)
+                zombie_free_allergy = "そば" not in r_after_del_allergy.content
 
                 # Real 9.5k auto-reseed verification (Carbon Audit W-2, W-3)
                 # Fill naturally with diverse turns until actual `last_total_tokens >= 9100`,
@@ -589,9 +694,19 @@ def run_strict_e2e(
                 t_plus_40d = now_t0 + 40 * 86400.0
                 epoch_40d_facts = store.list_active_epoch_facts(layer="base", now=t_plus_40d, min_activation=0.10)
                 epoch_40d_entities = {f.entity for f in epoch_40d_facts}
-                all_base_entities = {f.entity for f in store.list_facts(layer="base", active_only=True)}
+                all_base_rows = store.list_facts(layer="base", active_only=True)
+                all_base_entities = {f.entity for f in all_base_rows}
+                boring_row = next(f for f in all_base_rows if f.entity == "天気メモ")
+                vivid_row = next(f for f in all_base_rows if f.entity == "星の下の約束")
+                boring_act_40d = round(compute_activation(boring_row.strength, 40.0, beta=boring_row.decay_beta), 4)
+                vivid_act_40d = round(compute_activation(vivid_row.strength, 40.0, beta=vivid_row.decay_beta), 4)
                 phase4_power_law_epoch = {
                     "dt_days": 40,
+                    "activation_threshold": 0.10,
+                    "boring_vividness": boring_row.vividness,
+                    "vivid_vividness": vivid_row.vividness,
+                    "boring_activation_40d": boring_act_40d,
+                    "vivid_activation_40d": vivid_act_40d,
                     "boring_evicted_from_epoch": "天気メモ" not in epoch_40d_entities,
                     "boring_retained_in_sqlite": "天気メモ" in all_base_entities,
                     "vivid_retained_in_epoch": "星の下の約束" in epoch_40d_entities,
@@ -618,6 +733,7 @@ def run_strict_e2e(
                         "load_sec": emb_load_sec,
                         "index_103_facts_ms": index_ms,
                         "calibration": emb_calib,
+                        "search_5k_bench": search_5k_bench,
                         "vram_before_mib": tel_start.get("nvidia_smi_used_mib"),
                         "vram_after_emb_mib": tel_after_emb.get("nvidia_smi_used_mib"),
                     },
@@ -629,6 +745,12 @@ def run_strict_e2e(
                         "seq_trace": seq_trace,
                         "pre_9k_total_tokens": r_pre_9k.cache_n + r_pre_9k.prompt_n + r_pre_9k.predicted_n,
                         "pre_9k_cached_tokens": pre_9k_cached,
+                        "pre_9k_reseed_count": pre_9k_reseed_count,
+                        "total_consecutive_bg_jobs": len(bg_events_9k) + idle_bg_runs,
+                        "idle_bg_cached_hits": idle_bg_cached_hits,
+                        "bg_free_tokens_before": bg_free_tokens_before,
+                        "bg_free_tokens_after": bg_free_tokens_after,
+                        "bg_zero_page_leak": bg_free_tokens_after == bg_free_tokens_before,
                         "post_9k_cached_tokens": r_post_9k.cache_n,
                         "post_9k_prefill_ms": r_post_9k.prompt_ms,
                         "post_9k_base_hit": base_facts[0]["val"] in r_post_9k.content,

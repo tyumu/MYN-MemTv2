@@ -209,6 +209,8 @@ class MemoryRepository(Protocol):
         self, *, layer: str | None = None, active_only: bool = True
     ) -> list[MemoryRecord]: ...
 
+    def list_deleted_facts(self) -> list[MemoryRecord]: ...
+
     def list_active_epoch_facts(
         self,
         *,

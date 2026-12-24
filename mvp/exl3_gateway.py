@@ -43,8 +43,18 @@ _GEMMA4_CONTROL_TOKENS = (
     "<tool_response|>",
     "<eos>",
     "<bos>",
+    "<pad>",
+    "<mask>",
+    "<unk>",
+    "<|\"|>",
+    "<|image>",
+    "<|image|>",
     "<image|>",
+    "<|audio>",
+    "<|audio|>",
     "<audio|>",
+    "<|video>",
+    "<|video|>",
     "<video|>",
 )
 _GEMMA4_CONTROL_RE = re.compile(
@@ -385,16 +395,17 @@ class ExLlamaV3Gateway:
         self._loras: list[Any] = []
         self._cached_lora_active: bool | None = None
         # Snapshot ExLlamaV3 C++/CUDA-graph fast-paths so we can bypass them ONLY when LoRA is
-        # active on a block (ExLlamaV3 1.5.4 BC_GatedMLP / bc_attn_step / multi_gu / multi_qkv
-        # bypass Linear.forward and therefore skip Linear.apply_lora during decode & short prefill).
+        # active on a block (ExLlamaV3 1.5.4 BC_GatedMLP / bc_attn_step / bc_swa_step / multi_gu /
+        # multi_qkv bypass Linear.forward and therefore skip Linear.apply_lora during decode & short prefill).
         self._saved_mlp_fast: list[tuple[Any, Any, list[Any]]] = []
-        self._saved_attn_fast: list[tuple[Any, Any, Any, Any, Any]] = []
+        self._saved_attn_fast: list[tuple[Any, str, Any, Any, Any, Any]] = []
         self._capture_fast_paths()
         self._lora_eager_blocks: int = 0
 
     def _capture_fast_paths(self) -> None:
         from exllamav3.modules.attn import Attention
         from exllamav3.modules.mlp import GatedMLP
+        from exllamav3.modules.sliding_attn import SlidingAttention
 
         self._saved_mlp_fast.clear()
         self._saved_attn_fast.clear()
@@ -403,7 +414,11 @@ class ExLlamaV3Gateway:
                 self._saved_mlp_fast.append((mod, mod.bc, list(mod.multi_gu)))
             elif isinstance(mod, Attention):
                 self._saved_attn_fast.append(
-                    (mod, mod.bc_attn_step, mod.multi_qkv, mod.multi_qg, mod.multi_kv)
+                    (mod, "bc_attn_step", mod.bc_attn_step, mod.multi_qkv, mod.multi_qg, mod.multi_kv)
+                )
+            elif isinstance(mod, SlidingAttention):
+                self._saved_attn_fast.append(
+                    (mod, "bc_swa_step", mod.bc_swa_step, mod.multi_qkv, mod.multi_qg, mod.multi_kv)
                 )
 
     def _sync_lora_fast_paths_locked(self, loras_active: bool) -> int:
@@ -422,7 +437,7 @@ class ExLlamaV3Gateway:
                 mod.bc = orig_bc
                 mod.multi_gu = list(orig_mgu)
 
-        for mod, orig_bc_step, orig_mqkv, orig_mqg, orig_mkv in self._saved_attn_fast:
+        for mod, step_attr, orig_bc_step, orig_mqkv, orig_mqg, orig_mkv in self._saved_attn_fast:
             sub_linears = (
                 mod.q_proj,
                 mod.k_proj,
@@ -435,13 +450,13 @@ class ExLlamaV3Gateway:
                 for sub in sub_linears
             )
             if has_lora:
-                mod.bc_attn_step = lambda *_a, **_kw: None
+                setattr(mod, step_attr, lambda *_a, **_kw: None)
                 mod.multi_qkv = None
                 mod.multi_qg = None
                 mod.multi_kv = None
                 eager_blocks += 1
             else:
-                mod.bc_attn_step = orig_bc_step
+                setattr(mod, step_attr, orig_bc_step)
                 mod.multi_qkv = orig_mqkv
                 mod.multi_qg = orig_mqg
                 mod.multi_kv = orig_mkv
@@ -454,12 +469,56 @@ class ExLlamaV3Gateway:
         self.gen.pagetable.reset_page_table()
         rc = getattr(self.gen, "recurrent_cache", None)
         if rc is not None:
+            prune_fn = getattr(rc, "prune_stranded", None)
+            if callable(prune_fn):
+                prune_fn()
             for attr in ("clear", "reset"):
                 fn = getattr(rc, attr, None)
                 if callable(fn):
                     fn()
                     break
         self._cached_lora_active = None
+
+    @contextlib.contextmanager
+    def _ephemeral_uncached_pages(self) -> Iterator[None]:
+        """Isolate `cache_prompt=False` calls from PageTable reads and reclaim their pages on exit (W-1).
+
+        Prevents both:
+          1. Cross-LoRA KV page reuse when `enable_lora=False` shares a >=256-tok prefix with chat.
+          2. Tree-LRU eviction of a paused 9k+ conversation Prefix KV during repeated idle background jobs.
+        """
+        pt = self.gen.pagetable
+        pre_hashes = set(pt.unreferenced_pages.keys())
+        orig_alloc = pt.allocate_pages
+
+        def _uncached_alloc(
+            page_hashes: list[Any],
+            new_unique_pages: int,
+            recurrent_pages: list[int] | None,
+            protected_hashes: set[Any] | None = None,
+            restore_limit: int | None = None,
+        ) -> Any:
+            return orig_alloc(
+                [],
+                int(new_unique_pages) + len(page_hashes),
+                None,
+                protected_hashes=protected_hashes,
+                restore_limit=0,
+            )
+
+        pt.allocate_pages = _uncached_alloc
+        try:
+            yield
+        finally:
+            pt.allocate_pages = orig_alloc
+            for cp in list(pt.unreferenced_pages.values()):
+                if cp.phash not in pre_hashes and cp.kv_position > 0:
+                    cp.clear()
+            rc = getattr(self.gen, "recurrent_cache", None)
+            if rc is not None:
+                prune_fn = getattr(rc, "prune_stranded", None)
+                if callable(prune_fn):
+                    prune_fn()
 
     def reset_cache(self) -> None:
         with self._lock:
@@ -606,9 +665,10 @@ class ExLlamaV3Gateway:
             stop_loop = None if (is_structured_neutral or max_tokens < 32) else self.default_stop_on_loop
 
             t0 = time.perf_counter()
-            ctx_mgr = contextlib.nullcontext() if enable_lora else self._loras_disabled()
+            lora_ctx = contextlib.nullcontext() if enable_lora else self._loras_disabled()
+            cache_ctx = contextlib.nullcontext() if cache_prompt else self._ephemeral_uncached_pages()
             try:
-                with ctx_mgr:
+                with lora_ctx, cache_ctx:
                     raw_out, last_res = self.gen.generate(
                         prompt=prompt,
                         max_new_tokens=max_tokens,

@@ -137,7 +137,7 @@ class SessionOrchestrator:
         activation_threshold: float = DEFAULT_FORGET_TAU,
         afterglow_sim_floor: float | None = None,
         afterglow_sim_ceil: float | None = None,
-        afterglow_gain: float = 0.45,
+        afterglow_gain: float = 0.85,
         rehearsal_sim_threshold: float | None = None,
         max_rehearsal_hits: int = 2,
         max_summary_input_chars: int = 1600,
@@ -182,10 +182,12 @@ class SessionOrchestrator:
 
         self.history: list[dict[str, str]] = []
         self.last_total_tokens: int = 0
+        self._base_token_count: int = 0
         self.base_system_prompt: str = ""
         self.base_prompt_hash: str = ""
         self.reseed_count: int = 0
         self.ema_axes: dict[str, float] = {}
+        self._last_turn_prev_ema: dict[str, float] = {}
         self.last_afterglow_axes: dict[str, float] = {}
         self.last_turn_axes: dict[str, float] = {}
         self.last_recalled_fact_ids: list[int] = []
@@ -210,7 +212,7 @@ class SessionOrchestrator:
 
     def _prefill_and_save_base_locked(self, sys_prompt: str, manifest: SlotManifest) -> str:
         """Warm up neutral Base `<memory_state>` KV in the SAME LoRA weight space as chat (C-1)."""
-        self.llm.chat(
+        res = self.llm.chat(
             [
                 {"role": "system", "content": sys_prompt},
                 {"role": "user", "content": "準備完了ならOKとだけ答えてください。"},
@@ -226,6 +228,9 @@ class SessionOrchestrator:
         )
         self.base_system_prompt = sys_prompt
         self.base_prompt_hash = manifest.prompt_hash
+        self._base_token_count = max(
+            res.cache_n + res.prompt_n, _estimate_tokens(sys_prompt)
+        )
         if self.slot_manager is not None:
             self.slot_manager.save_with_manifest(
                 self.llm, self.slot_filename, manifest, id_slot=self.id_slot
@@ -253,16 +258,23 @@ class SessionOrchestrator:
         return self.scheduler.run(JobPriority.BASE_REBUILD, _work)
 
     def _collect_deleted_exclusion_terms(self) -> list[str]:
-        """Collect entity/value tokens from pending-deleted facts so summaries never resurrect them."""
-        list_del = getattr(self.repo, "list_deleted_facts", None)
-        if not callable(list_del):
-            return []
-        deleted: Sequence[MemoryRecord] = list_del()
+        """Collect value/text tokens from pending-deleted facts so summaries never resurrect them (W-2).
+
+        Avoids adding generic subject entities (e.g. `ユーザー`) that would wipe unrelated turns,
+        while retaining single-Kanji deleted values (e.g. `卵`, `蟹`, `猫`).
+        """
+        generic_entities = {"ユーザー", "user", "私", "自分", "あなた"}
+        deleted: Sequence[MemoryRecord] = self.repo.list_deleted_facts()
         terms: list[str] = []
         for rec in deleted:
-            for s in (rec.value, rec.entity, rec.text):
+            candidates: list[str] = [rec.value, rec.text]
+            if not rec.value.strip():
+                ent = rec.entity.strip()
+                if ent and ent.lower() not in generic_entities:
+                    candidates.append(ent)
+            for s in candidates:
                 st = s.strip()
-                if len(st) >= 2:
+                if len(st) >= 2 or (len(st) == 1 and "\u4e00" <= st <= "\u9fff"):
                     terms.append(st)
         return terms
 
@@ -358,7 +370,8 @@ class SessionOrchestrator:
 
         self._set_summary_history_locked(summary_text)
         self._injected_delta_ids.clear()
-        self.last_total_tokens = 0
+        base_baseline = self._base_token_count or _estimate_tokens(self.base_system_prompt)
+        self.last_total_tokens = base_baseline + _estimate_tokens(summary_text)
         self.reseed_count += 1
         return summary_text
 
@@ -497,9 +510,11 @@ class SessionOrchestrator:
             )
             self.history.append({"role": "assistant", "content": res.content})
             self.last_total_tokens = res.cache_n + res.prompt_n + res.predicted_n
-            # Update live affective EMA for next turn's phasic-shift arousal (Carbon Audit W-5)
+            # Preserve pre-turn EMA for immediately enqueued extraction so phasic shift isn't attenuated,
+            # and always update EMA from `turn_axes` (even when `state_axes` has only physiological axes).
+            self._last_turn_prev_ema = dict(self.ema_axes)
             self.ema_axes = update_ema_axes(
-                self.ema_axes, state_axes or turn_axes, alpha=self.ema_alpha
+                self.ema_axes, turn_axes, alpha=self.ema_alpha
             )
             return res
 
@@ -541,7 +556,8 @@ class SessionOrchestrator:
 
             self._set_summary_history_locked(summary_text)
             self._injected_delta_ids.clear()
-            self.last_total_tokens = 0
+            base_baseline = self._base_token_count or _estimate_tokens(self.base_system_prompt)
+            self.last_total_tokens = base_baseline + _estimate_tokens(summary_text)
             return True
 
         return self.scheduler.run(JobPriority.BASE_REBUILD, _work)
@@ -563,7 +579,11 @@ class SessionOrchestrator:
 
         Carbon Audit W-1: backfills any missing embeddings on CPU BEFORE acquiring the GPU lock.
         """
-        eff_ema = dict(ema_axes) if ema_axes is not None else dict(self.ema_axes)
+        eff_ema = (
+            dict(ema_axes)
+            if ema_axes is not None
+            else dict(self._last_turn_prev_ema or self.ema_axes)
+        )
 
         def _bg_task() -> ExtractionReport:
             pre_extractor = MemoryExtractor(

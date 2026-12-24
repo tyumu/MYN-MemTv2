@@ -152,6 +152,10 @@ class EmbeddingGemma2Provider:
         self._load(backend=backend, local_files_only=local_files_only)
 
     def _load(self, *, backend: str, local_files_only: bool) -> None:
+        if backend not in ("auto", "transformers", "sentence_transformers"):
+            raise ValueError(
+                f"Unknown embedding backend {backend!r}; expected 'auto', 'transformers', or 'sentence_transformers'"
+            )
         import torch
 
         self._torch = torch
@@ -186,6 +190,7 @@ class EmbeddingGemma2Provider:
                         model_kwargs={dtype_key: dtype},
                         config_kwargs=text_only_cfg,
                     )
+                    self._st_model.max_seq_length = self.max_length
                     self._backend_name = "sentence_transformers"
                     return
                 except TypeError as exc:

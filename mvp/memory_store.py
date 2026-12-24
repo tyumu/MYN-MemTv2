@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import sqlite3
 import threading
@@ -79,14 +80,16 @@ ALLOWED_INSTINCT_KEYS: frozenset[str] = frozenset(
 )
 
 _PII_PATTERN = re.compile(
-    r"([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b0\d{1,4}-\d{1,4}-\d{3,4}\b|\b\d{3}-\d{4}\b)"
+    r"([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+    r"|(?<!\d)0\d{1,4}-\d{1,4}-\d{3,4}(?!\d)"
+    r"|(?<!\d)0[5789]0\d{8}(?!\d)"
+    r"|(?<!\d)\d{3}-\d{4}(?!\d))"
 )
 
 
 def _is_numeric_str(value: str) -> bool:
     try:
-        v = float(value)
-        return not (v != v)  # reject NaN
+        return math.isfinite(float(value))
     except (TypeError, ValueError):
         return False
 
@@ -210,6 +213,7 @@ class MemoryStore:
         """Rebuild `memories` table atomically to allow non-destructive `status='superseded'`."""
         self.conn.executescript(
             """
+            BEGIN IMMEDIATE;
             CREATE TABLE memories_new (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 entity TEXT NOT NULL DEFAULT '',
@@ -240,6 +244,7 @@ class MemoryStore:
             FROM memories;
             DROP TABLE memories;
             ALTER TABLE memories_new RENAME TO memories;
+            COMMIT;
             """
         )
 
