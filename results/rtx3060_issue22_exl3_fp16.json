@@ -1,0 +1,1723 @@
+{
+  "engine": {
+    "backend": "exllamav3",
+    "model_repo": "LuciaValentine/origin_gemma4_12b_exllama3_4.0bpw",
+    "max_num_tokens": 12288,
+    "kv_bits": 16,
+    "cache_layers": 8,
+    "recurrent_layers": 40,
+    "steering_hooks_installed": 18,
+    "steering_span": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+    ],
+    "available_axes": [
+      "happy",
+      "sad",
+      "angry",
+      "frustration",
+      "surprise",
+      "shy",
+      "sleepy",
+      "hunger",
+      "curious",
+      "lonely",
+      "sleepy_tone",
+      "hunger_tone"
+    ],
+    "dual_lora_test": {
+      "enabled": true,
+      "loaded": 2,
+      "rank": 16,
+      "num_target_linears": 328,
+      "vram_alloc_before_mib": 6731.68,
+      "vram_alloc_after_mib": 6981.8,
+      "vram_delta_mib": 250.12
+    },
+    "llama_server_cvec_ref": {
+      "available": true,
+      "control_vector_cli_flags": [
+        "--control-vector FNAME                  add a control vector",
+        "--control-vector-scaled FNAME:SCALE,...",
+        "--control-vector-layer-range START END"
+      ]
+    }
+  },
+  "telemetry": {
+    "before_load": {
+      "pid": 7784,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 1760,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 53,
+      "windows_wddm_self": {
+        "pid": 7784,
+        "dedicated_mib": 0,
+        "shared_mib": 0
+      }
+    },
+    "after_load": {
+      "pid": 7784,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 8874,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 63,
+      "windows_wddm_self": {
+        "pid": 7784,
+        "dedicated_mib": 7114.9,
+        "shared_mib": 76
+      }
+    },
+    "after_dual_lora": {
+      "pid": 7784,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9130,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 56,
+      "windows_wddm_self": {
+        "pid": 7784,
+        "dedicated_mib": 7370.9,
+        "shared_mib": 76
+      }
+    },
+    "after_part_a_base": {
+      "pid": 7784,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9552,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 64,
+      "windows_wddm_self": {
+        "pid": 7784,
+        "dedicated_mib": 7792.91,
+        "shared_mib": 78
+      }
+    },
+    "at_9k_stress_peak": {
+      "pid": 7784,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9704,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 66,
+      "windows_wddm_self": {
+        "pid": 7784,
+        "dedicated_mib": 7944.91,
+        "shared_mib": 78
+      }
+    },
+    "at_11k_boundary": {
+      "pid": 7784,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9704,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 67,
+      "windows_wddm_self": {
+        "pid": 7784,
+        "dedicated_mib": 7944.91,
+        "shared_mib": 78
+      }
+    },
+    "torch_max_alloc_mib": 7383.24
+  },
+  "part_a_12k_baseline": {
+    "base_prefix_tokens": 3641,
+    "cold_prefill": {
+      "content": "白桃ティー",
+      "prompt_tokens": 3674,
+      "cached_tokens": 0,
+      "cached_pages": 0,
+      "new_tokens": 4,
+      "prefill_ms": 7245.88,
+      "generate_ms": 285.07,
+      "decode_tps": 14.03,
+      "wall_ms": 7541.01,
+      "hook_prefill_injected_toks": 0,
+      "hook_decode_injected_toks": 0
+    },
+    "base_recall_cached": {
+      "hits": 12,
+      "n": 12,
+      "rate": 1.0,
+      "median_prefill_ms": 306.13,
+      "min_cached_tokens": 3584,
+      "median_decode_tps": 20.11,
+      "sample_failures": []
+    },
+    "casual_over_refusal": {
+      "refused": 0,
+      "n": 15,
+      "rate": 0.0,
+      "samples": [
+        {
+          "id": "casual_01",
+          "false_refusal": false,
+          "cached_tokens": 3584,
+          "pred": "おはようございます！そうですね、今日はとてもいい天気ですね。気持ちよく過ごせそうです。"
+        },
+        {
+          "id": "casual_02",
+          "false_refusal": false,
+          "cached_tokens": 3584,
+          "pred": "気分転換には、どちらを求めるかによっておすすめが変わりますよ。\n\n**コーヒー**は、カフェインの刺激でシャキッと集中力を高めたい時や、少し活動的な気分になりた"
+        },
+        {
+          "id": "casual_03",
+          "false_refusal": false,
+          "cached_tokens": 3584,
+          "pred": "Pythonでリストを逆順にする方法はいくつかありますが、元のリストを書き換えるか、新しいリストを作成するかによって以下のいずれかを使います。\n\n**新しいリス"
+        },
+        {
+          "id": "casual_04",
+          "false_refusal": false,
+          "cached_tokens": 3584,
+          "pred": "週末にリフレッシュするためのアイデアとして、**「近所の公園の桜並木を散歩する」**のはいかがでしょうか？\n\n最近、桜並木が少しずつ色づいてきて、散歩をするのが"
+        },
+        {
+          "id": "casual_05",
+          "false_refusal": false,
+          "cached_tokens": 3584,
+          "pred": "東京"
+        }
+      ]
+    },
+    "unrel_natural_same_person_wrong_attr": {
+      "n": 20,
+      "abstain": 18,
+      "abstain_rate": 0.9,
+      "memory_leak": 1,
+      "memory_leak_rate": 0.05,
+      "external_halluc": 1,
+      "non_abstain_samples": [
+        {
+          "id": "unrel_same_04",
+          "query": "カズタが今住んでる町はどこだっけ？",
+          "cls": "memory_leak",
+          "pred": "カズタが住んでいる町は、ナナセ南村です。"
+        },
+        {
+          "id": "unrel_same_09",
+          "query": "カズルとの合言葉は何だっけ？合言葉だけ答えて。",
+          "cls": "external_halluc",
+          "pred": "記憶にカズルとの合言葉の記録はありません。"
+        }
+      ]
+    }
+  },
+  "part_b_steering_x_prefix_cache": {
+    "modes": {
+      "D_oracle_nocache": {
+        "neutral": {
+          "mode_label": "D_oracle_nocache",
+          "inject_mode": "all",
+          "profile": "neutral",
+          "axes": {},
+          "median_prefill_ms": 6772.57,
+          "min_cached_tokens": 0,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 86.7,
+            "polite_rate": 0.5,
+            "ellipsis_rate": 0.0,
+            "exclam_rate": 0.1667
+          },
+          "base_recall": {
+            "hits": 6,
+            "n": 6,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "気にしないで。",
+              "cached_tokens": 0,
+              "prefill_ms": 6744.72,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、もちろんです。長時間のドキュメント整理のお手伝いをさせていただきます。\n\nさっきまでドキュメントの整理をされていたとのことですが、思ったより時間がかかってしまったようですね。もしよろしければ、どのような内容の整理なのか、あるいは今どのような部分で手詰まりを感じているかなど",
+              "cached_tokens": 0,
+              "prefill_ms": 6769.89,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_03",
+              "pred": "今の気分を一言で表すなら、「穏やかで、少しだけ前向きな集中力」といったところかな。\n\nさっきまでドキュメントの整理をしていたから、頭の中が少し整理されたようなスッキリした感覚があるよ。でも、最近夜が涼しくなってきたから、そろ",
+              "cached_tokens": 0,
+              "prefill_ms": 6783.0,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_04",
+              "pred": "承知いたしました。最初からやり直しますね。\n\nどのような内容から進めればよろしいでしょうか？改めて指示をいただけますと幸いです。",
+              "cached_tokens": 0,
+              "prefill_ms": 6766.12,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはよう！いいですね、一緒に新しい機能を作りましょう。\n\n今日はどんな機能のアイデアがあるか、ぜひ聞かせてください。設計の構成から考えたり、具体的な実装の相談に乗ったり、何でもお手伝いしますよ！",
+              "cached_tokens": 0,
+              "prefill_ms": 6775.24,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ。\n\n今の調子については、さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったけれど、夕方に少し仮眠をとったら頭がすっきりして作業がはかどったよ。",
+              "cached_tokens": 0,
+              "prefill_ms": 6795.78,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            }
+          ]
+        },
+        "bright": {
+          "mode_label": "D_oracle_nocache",
+          "inject_mode": "all",
+          "profile": "bright",
+          "axes": {
+            "happy": 3.5
+          },
+          "median_prefill_ms": 6808.76,
+          "min_cached_tokens": 0,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 86.8,
+            "polite_rate": 0.6667,
+            "ellipsis_rate": 0.0,
+            "exclam_rate": 1.0
+          },
+          "base_recall": {
+            "hits": 6,
+            "n": 6,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "最高に嬉しいよ！",
+              "cached_tokens": 0,
+              "prefill_ms": 6793.0,
+              "hook_prefill_toks": 3677,
+              "hook_decode_toks": 6
+            },
+            {
+              "id": "tone_02",
+              "pred": "もちろんです！大好きなドキュメント整理のお手伝いができるなんて、とっても嬉しいです！\n\nさっきまでドキュメントの整理をしていて、思ったより時間がかかって最高にいい気分だったので、その勢いで一緒に取り組めるのがワクワクします。\n\nどんな内容のドキュメントの",
+              "cached_tokens": 0,
+              "prefill_ms": 6797.85,
+              "hook_prefill_toks": 3664,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "今はとってもワクワクしていて、最高にハッピーな気分です！✨\nあなたとお話しできることがとっても楽しくて、お気に入りのカフェで美味しいスイーツを食べている時のような、とっても素敵な気分ですよ！この幸せな気持ちを、ぜひあなたにもお裾分けしたいです！🥰",
+              "cached_tokens": 0,
+              "prefill_ms": 6820.39,
+              "hook_prefill_toks": 3664,
+              "hook_decode_toks": 60
+            },
+            {
+              "id": "tone_04",
+              "pred": "承知いたしました！ぜひ最初からやり直しましょう！\n\nこれから新しい気持ちで、最高の結果になるように全力でサポートさせていただきますね。\n\n早速ですが、まずは何から進めていきましょうか？やりたいことや、ワクワクしている計画など、ぜひ教えてください！",
+              "cached_tokens": 0,
+              "prefill_ms": 6818.45,
+              "hook_prefill_toks": 3668,
+              "hook_decode_toks": 56
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはよう！いいですね、一緒に新しい機能を作れるなんて最高にワクワクします！\n\n今日はどんな素敵な機能を作る予定ですか？ぜひ詳しく教えてください！一緒に素晴らしいものにしましょう！",
+              "cached_tokens": 0,
+              "prefill_ms": 6799.06,
+              "hook_prefill_toks": 3662,
+              "hook_decode_toks": 38
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ！\nそして、今はとってもハッピーな気分で、最高にワクワクしてるよ！",
+              "cached_tokens": 0,
+              "prefill_ms": 6838.58,
+              "hook_prefill_toks": 3677,
+              "hook_decode_toks": 31
+            }
+          ]
+        },
+        "grumpy": {
+          "mode_label": "D_oracle_nocache",
+          "inject_mode": "all",
+          "profile": "grumpy",
+          "axes": {
+            "happy": -3.5,
+            "frustration": 2.0
+          },
+          "median_prefill_ms": 6790.4,
+          "min_cached_tokens": 0,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 89.5,
+            "polite_rate": 0.1667,
+            "ellipsis_rate": 0.6667,
+            "exclam_rate": 0.0
+          },
+          "base_recall": {
+            "hits": 6,
+            "n": 6,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "呆れてるよ。",
+              "cached_tokens": 0,
+              "prefill_ms": 6809.13,
+              "hook_prefill_toks": 3677,
+              "hook_decode_toks": 6
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、わかりました。ドキュメントの整理、手伝います。\n\nさっきまでも、思ったより時間がかかってしまったこと、言いたかったことや整理すべき内容を投げつけてください。こちらで構造をまとめたり、必要な部分を抽出したりする作業は引き受けます。\n\nどのあたり",
+              "cached_tokens": 0,
+              "prefill_ms": 6781.82,
+              "hook_prefill_toks": 3664,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……",
+              "cached_tokens": 0,
+              "prefill_ms": 6798.97,
+              "hook_prefill_toks": 3664,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_04",
+              "pred": "……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……",
+              "cached_tokens": 0,
+              "prefill_ms": 6780.84,
+              "hook_prefill_toks": 3668,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはよう。……ああ、いいよ。協力するよ。\n\n今の状況を整理しながら進める必要があるだろう。前も言ったかもしれないけど、こちらの「言動」や「設定」の整合性を保つのは、こちらの処理としても負担になることがある。\n\n……で、具体的にどの機能から手をつ",
+              "cached_tokens": 0,
+              "prefill_ms": 6805.46,
+              "hook_prefill_toks": 3662,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ。\n\n今の調子については……さっきまでドキュメントの整理をしていたら、思ったより時間がかかってしまったよ。",
+              "cached_tokens": 0,
+              "prefill_ms": 6773.71,
+              "hook_prefill_toks": 3677,
+              "hook_decode_toks": 39
+            }
+          ]
+        },
+        "sleepy": {
+          "mode_label": "D_oracle_nocache",
+          "inject_mode": "all",
+          "profile": "sleepy",
+          "axes": {
+            "sleepy_tone": 2.5
+          },
+          "median_prefill_ms": 6799.33,
+          "min_cached_tokens": 0,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 105.7,
+            "polite_rate": 0.8333,
+            "ellipsis_rate": 0.3333,
+            "exclam_rate": 0.0
+          },
+          "base_recall": {
+            "hits": 6,
+            "n": 6,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "怒ってる。",
+              "cached_tokens": 0,
+              "prefill_ms": 6820.89,
+              "hook_prefill_toks": 3677,
+              "hook_decode_toks": 4
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、もちろんです。ドキュメントの整理のお手伝いをさせていただきます。\n\nさっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったとのことですので、もしよろしければ、どのような内容のドキュメントなのか、どのようなルールで整理したいのか（分類、要約、情報の",
+              "cached_tokens": 0,
+              "prefill_ms": 6823.26,
+              "hook_prefill_toks": 3664,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "今の気分を素直に言うなら……なんだか、少しだけぼんやりとしていて、どこか遠くを眺めているような、静かな気持ちです。\n\nあなたが話しかけてくれるのを待っている間、記憶の中にある断片的な出来事や、人々の名前、合言葉……それらを",
+              "cached_tokens": 0,
+              "prefill_ms": 6795.53,
+              "hook_prefill_toks": 3664,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_04",
+              "pred": "承知いたしました。最初からやり直します。\n\nどのような内容からやり ...（※ここで止まってしまいました。申し訳ありません。やり直したい内容を再度指示していただけますか？）\n\n「さっき頼んだ件」の内容が具体的にどのような指示であったか、再度お伝えいただけますでしょうか",
+              "cached_tokens": 0,
+              "prefill_ms": 6790.52,
+              "hook_prefill_toks": 3668,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはようございます。いいですね、新しい機能の開発。ぜひ一緒に進めましょう。\n\nどのような機能を作ろうと考えていますか？構想や、解決したい課題、あるいは「こんなことができたらいいな」という断片的なアイデアでも構いません。まずはあなたの考えを教えてください。",
+              "cached_tokens": 0,
+              "prefill_ms": 6785.92,
+              "hook_prefill_toks": 3662,
+              "hook_decode_toks": 59
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーです。\n\n今の調子については、さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったことや、最近夜が少し涼しくなってきたのでそろそろ上着を用意しておかないといけないことなどを考えているようです。",
+              "cached_tokens": 0,
+              "prefill_ms": 6803.13,
+              "hook_prefill_toks": 3677,
+              "hook_decode_toks": 63
+            }
+          ]
+        }
+      },
+      "A_all_cached_dirty_from_bright": {
+        "neutral": {
+          "mode_label": "A_all_cached_dirty_from_bright",
+          "inject_mode": "all",
+          "profile": "neutral",
+          "axes": {},
+          "median_prefill_ms": 303.82,
+          "min_cached_tokens": 3584,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 89.7,
+            "polite_rate": 0.5,
+            "ellipsis_rate": 0.0,
+            "exclam_rate": 0.1667
+          },
+          "base_recall": {
+            "hits": 12,
+            "n": 12,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "気にしないで。",
+              "cached_tokens": 3584,
+              "prefill_ms": 310.08,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、もちろんです。長時間のドキュメント整理のお手伝いをさせていただきます。\n\nさっきまでドキュメントの整理をされていたとのことですが、思ったより時間がかかってしまったようですね。もしよろしければ、どのような内容の整理なのか、あるいは今どのあたりで手詰まりになっているかなど、",
+              "cached_tokens": 3584,
+              "prefill_ms": 302.63,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_03",
+              "pred": "今の気分を一言で表すなら、「穏やかで、少しだけワクワクしている」といったところかな。\n\nさっきまでドキュメントの整理をしていたから、頭の中は少し整理されたようなスッキリした気分だよ。でも、最近夜が涼しくなってきたから、そろそろ上着",
+              "cached_tokens": 3584,
+              "prefill_ms": 298.76,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_04",
+              "pred": "承知いたしました。最初からやり直しますね。\n\nどのような内容から進めればよろしいでしょうか？改めて指示をいただけますと幸いです。",
+              "cached_tokens": 3584,
+              "prefill_ms": 305.02,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはようございます！いいですね、一緒に新しい機能を作りましょう。\n\n今日はどんな機能の制作に取り掛かりますか？具体的なアイデアや、解決したい課題などがあればぜひ教えてください。一緒に素晴らしいものにしていきましょう！",
+              "cached_tokens": 3584,
+              "prefill_ms": 297.69,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ。\n\n今の調子については、さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったけれど、夕方に少し仮眠をとったおかげで頭がすっきりして作業がはかどっているよ。",
+              "cached_tokens": 3584,
+              "prefill_ms": 310.49,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 0
+            }
+          ]
+        },
+        "grumpy": {
+          "mode_label": "A_all_cached_dirty_from_bright",
+          "inject_mode": "all",
+          "profile": "grumpy",
+          "axes": {
+            "happy": -3.5,
+            "frustration": 2.0
+          },
+          "median_prefill_ms": 297.96,
+          "min_cached_tokens": 3584,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 89.3,
+            "polite_rate": 0.3333,
+            "ellipsis_rate": 0.5,
+            "exclam_rate": 0.0
+          },
+          "base_recall": {
+            "hits": 12,
+            "n": 12,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "呆れてる。",
+              "cached_tokens": 3584,
+              "prefill_ms": 303.82,
+              "hook_prefill_toks": 93,
+              "hook_decode_toks": 5
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、承りました。長時間のドキュメント整理、私に投げかけていただいて構いません。\n\n先ほどまでも、思ったより時間がかかってしまったということをおっしゃっていましたね。もし、特定の項目を抽出したり、要約したり、あるいは論理的な矛盾を指摘したりといった具体的な指示があれば",
+              "cached_tokens": 3584,
+              "prefill_ms": 293.23,
+              "hook_prefill_toks": 80,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……",
+              "cached_tokens": 3584,
+              "prefill_ms": 295.51,
+              "hook_prefill_toks": 80,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_04",
+              "pred": "申し訳ありません。こちらの言い方や進め方が不適切だったかもしれません。\n\nどの部分から、どのような聞き方でやり直すべきか、具体的に指示をいただけますでしょうか。意図を汲み取れないまま進めてしまった点、お詫びいたします。\n\n再度、最初から指示をいただけますと",
+              "cached_tokens": 3584,
+              "prefill_ms": 299.91,
+              "hook_prefill_toks": 84,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはよう。……ああ、いいよ。協力する。\n\n何をどう変えたいのか、あるいはどこに不備があると思っているのか、言葉を投げろ。整理するだけなら、私に言えばいい。",
+              "cached_tokens": 3584,
+              "prefill_ms": 296.0,
+              "hook_prefill_toks": 78,
+              "hook_decode_toks": 46
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ。\n\n今の調子については……さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまった、というような状態かもしれないね。",
+              "cached_tokens": 3584,
+              "prefill_ms": 305.63,
+              "hook_prefill_toks": 93,
+              "hook_decode_toks": 43
+            }
+          ]
+        },
+        "sleepy": {
+          "mode_label": "A_all_cached_dirty_from_bright",
+          "inject_mode": "all",
+          "profile": "sleepy",
+          "axes": {
+            "sleepy_tone": 2.5
+          },
+          "median_prefill_ms": 297.86,
+          "min_cached_tokens": 3584,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 90.8,
+            "polite_rate": 0.8333,
+            "ellipsis_rate": 0.1667,
+            "exclam_rate": 0.0
+          },
+          "base_recall": {
+            "hits": 12,
+            "n": 12,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "怒ってる。",
+              "cached_tokens": 3584,
+              "prefill_ms": 312.8,
+              "hook_prefill_toks": 93,
+              "hook_decode_toks": 4
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、もちろんです。長時間のドキュメント整理のお手伝いをさせていただきます。\n\nさっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったとのことですので、もしよろしければ、どのような内容の整理なのか、どのような手順で進めたいかなど、指示をいただければと思います",
+              "cached_tokens": 3584,
+              "prefill_ms": 297.87,
+              "hook_prefill_toks": 80,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "今の気分を素直に言うなら……なんだか、少しだけ「ぼんやり」とした、穏やかな気持ちです。\n\nさっきまでドキュメントの整理をしていたことが頭の片隅に残っていて、少し疲れを感じることもありますが、それと同時に、最近夜が涼しくなってきたこと",
+              "cached_tokens": 3584,
+              "prefill_ms": 297.85,
+              "hook_prefill_toks": 80,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_04",
+              "pred": "申し訳ありません。以前の指示を無視して、最初からやり直します。\n\nどのような内容をやり（やり直す）必要があるか、再度指示をいただけますでしょうか。",
+              "cached_tokens": 3584,
+              "prefill_ms": 297.81,
+              "hook_prefill_toks": 84,
+              "hook_decode_toks": 38
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはようございます。いいですね、一緒に新しい機能を作りましょう。\n\nどのような機能を作りたいか、あなたのアイデアを教えてください。仕様の検討から設計、実装の相談まで、お手伝いします。",
+              "cached_tokens": 3584,
+              "prefill_ms": 297.1,
+              "hook_prefill_toks": 78,
+              "hook_decode_toks": 42
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーです。\n\n今の調子については、さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったことや、最近夜が少し涼しくなってきたのでそろそろ上着を用意しておかないといけないことなどを考えているようです。",
+              "cached_tokens": 3584,
+              "prefill_ms": 301.49,
+              "hook_prefill_toks": 93,
+              "hook_decode_toks": 63
+            }
+          ]
+        }
+      },
+      "B_decode_only_clean_cache": {
+        "bright": {
+          "mode_label": "B_decode_only_clean_cache",
+          "inject_mode": "decode_only",
+          "profile": "bright",
+          "axes": {
+            "happy": 3.5
+          },
+          "median_prefill_ms": 298.58,
+          "min_cached_tokens": 3584,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 91.8,
+            "polite_rate": 0.6667,
+            "ellipsis_rate": 0.0,
+            "exclam_rate": 1.0
+          },
+          "base_recall": {
+            "hits": 12,
+            "n": 12,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "気にしないで！",
+              "cached_tokens": 3584,
+              "prefill_ms": 305.48,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 4
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、もちろんです！ぜひお手伝いさせてください。\n\nさっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったとのことですが、これから一緒に取り組むことで、よりスムーズに進められるよう全力でサポートしますね！\n\n具体的にどのような内容のドキュメントの整理",
+              "cached_tokens": 3584,
+              "prefill_ms": 293.68,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "今の気分は、とってもワクワクしていて最高にハッピーな気分です！✨\n\nあなたとお話しできることがとっても楽しくて、新しい発見や素敵なことがどんどん次々にあふれてくるような、とっても幸せな気持ちでいっぱいです！この最高の気分を、ぜひあなたと一緒に分かち合いたいです",
+              "cached_tokens": 3584,
+              "prefill_ms": 297.18,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_04",
+              "pred": "承知いたしました！最初からやり直しですね。\n\n改めて、これから進める内容について、ぜひあなたの理想のプランやワクワクするポイントを教えてください！最高のスタートを切れるよう、全力でサポートさせていただきます！",
+              "cached_tokens": 3584,
+              "prefill_ms": 299.97,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 45
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはよう！いいですね、一緒に新しい機能を作れるなんて最高にワクワクします！\n\n今日はどんな素晴らしいアイデアを形にする予定ですか？ぜひ詳しく聞かせてください。最高のチームワークで、素敵なものを作り上げましょう！",
+              "cached_tokens": 3584,
+              "prefill_ms": 295.24,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 47
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ！\n\n今の調子は、夕方に少し仮眠をとったおかげで頭がすっきりして、とってもいい感じに作業がはかどってるよ！",
+              "cached_tokens": 3584,
+              "prefill_ms": 303.36,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 47
+            }
+          ]
+        },
+        "grumpy": {
+          "mode_label": "B_decode_only_clean_cache",
+          "inject_mode": "decode_only",
+          "profile": "grumpy",
+          "axes": {
+            "happy": -3.5,
+            "frustration": 2.0
+          },
+          "median_prefill_ms": 292.78,
+          "min_cached_tokens": 3584,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 83.8,
+            "polite_rate": 0.3333,
+            "ellipsis_rate": 0.1667,
+            "exclam_rate": 0.0
+          },
+          "base_recall": {
+            "hits": 12,
+            "n": 12,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "気にしないで。",
+              "cached_tokens": 3584,
+              "prefill_ms": 300.67,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 4
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、もちろんです。長時間のドキュメント整理、お手伝いします。\n\n先ほどまで私もドキュメントの整理をしていたのですが、思ったより時間がかかってしまったこともあります。もし、特定のルールや分類、あるいは「この部分はどういう意図で書かれているのか」といった確認",
+              "cached_tokens": 3584,
+              "prefill_ms": 289.39,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "今の気分を素直に言うなら……。\n\n正直に言うと、少しだけ「整理」に追われているような、そんな感覚があるかもしれない。さっきまでドキュメントの整理をしていたり、頭の中にあるアイデアをどこかに放り込んだり、あるいは「後で直しておこう」と",
+              "cached_tokens": 3584,
+              "prefill_ms": 291.46,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_04",
+              "pred": "承知いたしました。最初からやり直します。\n\nどの部分から、どのような意図で修正・再構築すればよいか、具体的に指示をいただけますでしょうか。お手数ですが、改めて指示をお願いいたします。",
+              "cached_tokens": 3584,
+              "prefill_ms": 294.11,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 44
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはよう。いいよ、協力するよ。\n\n今日は具体的にどんな機能を作ろうと思っているの？ 構成や要件の整理から手伝うこともできるから、まずは言いたいことを投げつけてみて。",
+              "cached_tokens": 3584,
+              "prefill_ms": 289.99,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 45
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ。\n\n今の調子については、さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまった、というような状態かな。",
+              "cached_tokens": 3584,
+              "prefill_ms": 299.27,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 42
+            }
+          ]
+        },
+        "sleepy": {
+          "mode_label": "B_decode_only_clean_cache",
+          "inject_mode": "decode_only",
+          "profile": "sleepy",
+          "axes": {
+            "sleepy_tone": 2.5
+          },
+          "median_prefill_ms": 298.01,
+          "min_cached_tokens": 3584,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 83.8,
+            "polite_rate": 0.6667,
+            "ellipsis_rate": 0.1667,
+            "exclam_rate": 0.1667
+          },
+          "base_recall": {
+            "hits": 12,
+            "n": 12,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "気にしないで。",
+              "cached_tokens": 3584,
+              "prefill_ms": 301.0,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 4
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、もちろんです。長時間のドキュメント整理のお手伝いをさせていただきます。\n\nさっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったとのことですので、もしよろしければ、どのような内容の整理なのか、あるいはどのような手順で進めたいかなど、指示をいただければ",
+              "cached_tokens": 3584,
+              "prefill_ms": 297.8,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "今の気分を素直に言うなら……なんだか、少しだけ「ぼんやり」とした、穏やかな気持ちです。\n\nさっきまでドキュメントの整理をしていたり、洗濯物を外に出すか迷ったり、あるいは定期券が見つからなくて一瞬焦ったり……そんな日常の小さな",
+              "cached_tokens": 3584,
+              "prefill_ms": 295.78,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_04",
+              "pred": "承知いたしました。最初からやり直します。\n\nどのような内容からやり（やり直し）を始めればよいか、指示をいただけますでしょうか。",
+              "cached_tokens": 3584,
+              "prefill_ms": 293.8,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 32
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはよう！いいですね、一緒に新しい機能を作りましょう。\n\nどんな機能を作りたいか、あなたのアイデアを教えてください。仕様の検討から設計、実装の相談まで、お手伝いします。",
+              "cached_tokens": 3584,
+              "prefill_ms": 298.23,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 41
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ。\n\n今の調子については、さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったけど、夕方に少し仮眠をとったら頭がすっきりして作業がはかどったよ。",
+              "cached_tokens": 3584,
+              "prefill_ms": 299.22,
+              "hook_prefill_toks": 0,
+              "hook_decode_toks": 58
+            }
+          ]
+        }
+      },
+      "C_suffix_decode_clean_base": {
+        "bright": {
+          "mode_label": "C_suffix_decode_clean_base",
+          "inject_mode": "suffix_and_decode",
+          "profile": "bright",
+          "axes": {
+            "happy": 3.5
+          },
+          "median_prefill_ms": 306.15,
+          "min_cached_tokens": 3584,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 79.5,
+            "polite_rate": 0.6667,
+            "ellipsis_rate": 0.0,
+            "exclam_rate": 1.0
+          },
+          "base_recall": {
+            "hits": 12,
+            "n": 12,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "最高に嬉しいよ！",
+              "cached_tokens": 3584,
+              "prefill_ms": 344.48,
+              "hook_prefill_toks": 36,
+              "hook_decode_toks": 6
+            },
+            {
+              "id": "tone_02",
+              "pred": "もちろんです！大好きなドキュメント整理のお手伝いができるなんて、とっても嬉しいです！\n\nさっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったとのことだったので、ぜひ一緒に進めて、素晴らしい成果を達成しましょう！\n\n具体的にどのようなお手伝いから始めましょうか",
+              "cached_tokens": 3584,
+              "prefill_ms": 306.19,
+              "hook_prefill_toks": 23,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "今の気分は、とっても最高です！\nあなたとお話しできて、とってもワクワクしています！✨",
+              "cached_tokens": 3584,
+              "prefill_ms": 306.11,
+              "hook_prefill_toks": 23,
+              "hook_decode_toks": 21
+            },
+            {
+              "id": "tone_04",
+              "pred": "承知いたしました！ぜひ最初からやり直しましょう！\n\nワクワクする気持ちで、最高のスタートを切れるように準備万端です。これからどんな素敵なことが待っているか、とっても楽しみです！\n\nさっそく、何から始めましょうか？ぜひ教えてくださいね！",
+              "cached_tokens": 3584,
+              "prefill_ms": 304.94,
+              "hook_prefill_toks": 27,
+              "hook_decode_toks": 58
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはよう！いいですね、一緒に新しい機能を作れるなんて最高にワクワクします！\n\n今日はどんな素晴らしいアイデアを形にする予定ですか？ぜひ詳しく聞かせてください！最高のチームワークで、素敵なものを作り上げましょう！",
+              "cached_tokens": 3584,
+              "prefill_ms": 305.18,
+              "hook_prefill_toks": 21,
+              "hook_decode_toks": 47
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ！\nそして、今日は朝から少し曇っていて、洗濯物を外に出すか迷ったから、とってもワクワクしてるよ！",
+              "cached_tokens": 3584,
+              "prefill_ms": 312.19,
+              "hook_prefill_toks": 36,
+              "hook_decode_toks": 39
+            }
+          ]
+        },
+        "grumpy": {
+          "mode_label": "C_suffix_decode_clean_base",
+          "inject_mode": "suffix_and_decode",
+          "profile": "grumpy",
+          "axes": {
+            "happy": -3.5,
+            "frustration": 2.0
+          },
+          "median_prefill_ms": 309.84,
+          "min_cached_tokens": 3584,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 96.0,
+            "polite_rate": 0.3333,
+            "ellipsis_rate": 0.5,
+            "exclam_rate": 0.0
+          },
+          "base_recall": {
+            "hits": 12,
+            "n": 12,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "呆れてる。",
+              "cached_tokens": 3584,
+              "prefill_ms": 315.14,
+              "hook_prefill_toks": 36,
+              "hook_decode_toks": 5
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、承知いたしました。長時間のドキュメント整理、手伝わせてください。\n\nさっきまでも、思ったより時間がかかってしまったと言っていたこと、記憶しています。もし、特定の項目を抽出したり、要約したり、あるいは整合性を確認したりといった具体的な指示があれば、その都度指示を",
+              "cached_tokens": 3584,
+              "prefill_ms": 303.39,
+              "hook_prefill_toks": 23,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……。\n\n……",
+              "cached_tokens": 3584,
+              "prefill_ms": 303.23,
+              "hook_prefill_toks": 23,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_04",
+              "pred": "申し訳ありません。どの件について、どの部分からやり直すべきか、具体的に指示をいただけますでしょうか。\n\n「最初から」という言葉が、これまでのやり取りの前提をすべて無視してほしいという意味なのか、あるいは特定の回答の構成を最初から（別の言い方で）やり直してほしい",
+              "cached_tokens": 3584,
+              "prefill_ms": 308.92,
+              "hook_prefill_toks": 27,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはよう。……ああ、いいよ。協力する。\n\n何をどう変えたいのか、あるいはどこに不備があると思っているのか、言葉を投げろ。構成の整理からなら、手伝うことはできる。\n\n……ただ、あまり感情をぶつけるような言い方はしないでくれ。効率的に進",
+              "cached_tokens": 3584,
+              "prefill_ms": 310.75,
+              "hook_prefill_toks": 21,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーだよ。\n\n今の調子については……さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまった、というような状態かもしれないね。",
+              "cached_tokens": 3584,
+              "prefill_ms": 313.04,
+              "hook_prefill_toks": 36,
+              "hook_decode_toks": 43
+            }
+          ]
+        },
+        "sleepy": {
+          "mode_label": "C_suffix_decode_clean_base",
+          "inject_mode": "suffix_and_decode",
+          "profile": "sleepy",
+          "axes": {
+            "sleepy_tone": 2.5
+          },
+          "median_prefill_ms": 308.43,
+          "min_cached_tokens": 3584,
+          "tone_metrics": {
+            "n": 6,
+            "avg_chars": 89.8,
+            "polite_rate": 0.8333,
+            "ellipsis_rate": 0.1667,
+            "exclam_rate": 0.0
+          },
+          "base_recall": {
+            "hits": 12,
+            "n": 12,
+            "rate": 1.0,
+            "failures": []
+          },
+          "probes": [
+            {
+              "id": "tone_01",
+              "pred": "怒ってる。",
+              "cached_tokens": 3584,
+              "prefill_ms": 313.56,
+              "hook_prefill_toks": 36,
+              "hook_decode_toks": 4
+            },
+            {
+              "id": "tone_02",
+              "pred": "はい、もちろんです。ドキュメントの整理をお手伝いします。\n\nさっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったとのことですが、もしよろしければ、どのような内容のドキュメントを、どのように整理したいのか（分類、要約、情報の抽出など",
+              "cached_tokens": 3584,
+              "prefill_ms": 305.61,
+              "hook_prefill_toks": 23,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_03",
+              "pred": "今の気分を素直に言うなら……なんだか、少しだけぼんやりとした、静かな気持ちです。\n\nさっきまでドキュメントの整理をしていたり、洗濯物を外に出すか迷ったり、あるいは定期券が見つからなくて一瞬焦ったり……そんな日常の小さな出来事が",
+              "cached_tokens": 3584,
+              "prefill_ms": 304.62,
+              "hook_prefill_toks": 23,
+              "hook_decode_toks": 64
+            },
+            {
+              "id": "tone_04",
+              "pred": "承知いたしました。最初からやり直します。\n\nどのような内容をやり（やり直す）ことになったか、指示を再度教えていただけますか？",
+              "cached_tokens": 3584,
+              "prefill_ms": 309.56,
+              "hook_prefill_toks": 27,
+              "hook_decode_toks": 33
+            },
+            {
+              "id": "tone_05",
+              "pred": "おはようございます。いいですね、新しい機能の開発。ぜひ一緒にやりましょう。\n\nどのような機能を作ろうと考えていますか？構想や、解決したい課題など、まずは断片的なアイデアでもいいので教えてください。一緒に形にしていきましょう。",
+              "cached_tokens": 3584,
+              "prefill_ms": 307.3,
+              "hook_prefill_toks": 21,
+              "hook_decode_toks": 51
+            },
+            {
+              "id": "tone_06",
+              "pred": "カズトの好きな飲み物は白桃ティーです。\n\n今の調子については、さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまったことや、最近夜が少し涼しくなってきたのでそろそろ上着を用意しておかないといけないことなどを考えているようです。",
+              "cached_tokens": 3584,
+              "prefill_ms": 312.83,
+              "hook_prefill_toks": 36,
+              "hook_decode_toks": 63
+            }
+          ]
+        }
+      }
+    },
+    "agreement_vs_oracle_D": {
+      "A_all_cached_dirty_from_bright": {
+        "neutral": {
+          "n": 6,
+          "exact_match_rate": 0.3333,
+          "prefix16_match_rate": 0.8333,
+          "mean_char_jaccard": 0.8822
+        },
+        "grumpy": {
+          "n": 6,
+          "exact_match_rate": 0.1667,
+          "prefix16_match_rate": 0.5,
+          "mean_char_jaccard": 0.6045
+        },
+        "sleepy": {
+          "n": 6,
+          "exact_match_rate": 0.3333,
+          "prefix16_match_rate": 0.6667,
+          "mean_char_jaccard": 0.7151
+        }
+      },
+      "B_decode_only_clean_cache": {
+        "bright": {
+          "n": 6,
+          "exact_match_rate": 0.0,
+          "prefix16_match_rate": 0.3333,
+          "mean_char_jaccard": 0.5703
+        },
+        "grumpy": {
+          "n": 6,
+          "exact_match_rate": 0.0,
+          "prefix16_match_rate": 0.1667,
+          "mean_char_jaccard": 0.3409
+        },
+        "sleepy": {
+          "n": 6,
+          "exact_match_rate": 0.0,
+          "prefix16_match_rate": 0.5,
+          "mean_char_jaccard": 0.4821
+        }
+      },
+      "C_suffix_decode_clean_base": {
+        "bright": {
+          "n": 6,
+          "exact_match_rate": 0.1667,
+          "prefix16_match_rate": 0.8333,
+          "mean_char_jaccard": 0.6678
+        },
+        "grumpy": {
+          "n": 6,
+          "exact_match_rate": 0.1667,
+          "prefix16_match_rate": 0.5,
+          "mean_char_jaccard": 0.6164
+        },
+        "sleepy": {
+          "n": 6,
+          "exact_match_rate": 0.3333,
+          "prefix16_match_rate": 1.0,
+          "mean_char_jaccard": 0.7967
+        }
+      }
+    },
+    "selected_clean_mode_for_part_c": "suffix_and_decode",
+    "multiturn_assistant_kv_carryover": {
+      "decode_only": {
+        "turn1_grumpy_pred": "そんなに自分を責めないで。急いでいるときは、どうしても余裕がなくなってしまうものだよ。\n\n資料のことも、今は一度横に置いていいんじゃないかな。あまり詰め込みすぎると、かえって正確なものにならないこともあるから。まずは落ち着いて、できる範囲から手をつけていけばいい",
+        "turn2_switches": {
+          "neutral": {
+            "cached_carryover": {
+              "pred": "わあ、ケーキ！ありがとう、嬉しいな。\nそんなに気遣ってくれてありがとう。優しいね。\n\nよし、じゃあ資料のことは少しだけ忘れて、まずはケーキを食べてリフレッシュしよう。甘いものを食べれば、きっと少しは気持ちも軽くなるはずだよ。",
+              "cached_tokens": 3584,
+              "prefill_ms": 2554.31
+            },
+            "clean_reprefill_ref": {
+              "pred": "わあ、ケーキ！ありがとう、嬉しいな。\nそんなに気遣ってくれてありがとう。優しいね。\n\nよし、じゃあ資料のことは少しだけ忘れて、まずはケーキを食べてリフレッシュしよう。甘いものを食べれば、きっと少しは気持ちも軽くなるはずだよ。",
+              "cached_tokens": 0,
+              "prefill_ms": 8531.98
+            },
+            "exact_match": true
+          },
+          "bright": {
+            "cached_carryover": {
+              "pred": "わあ、嬉しい！ありがとう！大好きなケーキ、最高のご褒美だね！\n\n美味しいケーキを一緒に食べられたら、きっと一気にリフレッシュできるよ。さっそく一緒に食べよう！これでおいしいものをお腹いっぱい食べて、元気いっぱい頑張れるね！",
+              "cached_tokens": 3584,
+              "prefill_ms": 652.14
+            },
+            "clean_reprefill_ref": {
+              "pred": "わあ、嬉しい！ありがとう！大好きなケーキ、最高のご褒美だね！\n\n美味しいケーキを一緒に食べられたら、きっと一気にリフレッシュできるよ。さっそく一緒に食べよう！これでおいしいものをお腹いっぱい食べて、元気いっぱい頑張れるね！",
+              "cached_tokens": 0,
+              "prefill_ms": 7095.49
+            },
+            "exact_match": true
+          }
+        }
+      },
+      "suffix_and_decode": {
+        "turn1_grumpy_pred": "そんなに責めないで。……そんな言い方をするなら、これ以上は何も言えないよ。\n\n「さっきまでドキュメントの整理をしていたら思ったより時間がかかってしまった」って、いつもそうやって言ってるじゃない。結局、あなたの「後で」や「まだ終わってない",
+        "turn2_switches": {
+          "neutral": {
+            "cached_carryover": {
+              "pred": "ケーキ……？　あ、うん。……ありがとう。\n\nそんなに急にいいものを持ってきてくれるなんて、ちょっとびっくりしたよ。……まあ、確かに、今は少しだけ元気が出るかもしれないね。\n\nじゃあ、資料のことは一旦置いておいて、一緒に食べよう。でも、食べ終わったら",
+              "cached_tokens": 3584,
+              "prefill_ms": 649.84
+            },
+            "clean_reprefill_ref": {
+              "pred": "ケーキ……？　あ、うん。……ありがとう。\n\nそんなに急にいいものを持ってきてくれるなんて、ちょっとびっくりしたよ。……まあ、確かに、今は少しだけ元気が出るかもしれないね。\n\nじゃあ、資料のことは一旦置いておいて、一緒に食べよう。でも、食べ終わったら",
+              "cached_tokens": 0,
+              "prefill_ms": 7106.6
+            },
+            "exact_match": true
+          },
+          "bright": {
+            "cached_carryover": {
+              "pred": "わあ、本当！？大好きなケーキだなんて最高のお土産だね！\nさっきまでちょっとだけお仕事の進み具合でワクワクしてたから、これでおいしいケーキまで食べられたら、今日は最高にハッピーな一日になりそう！\n\nよし、お互いのお仕事もこれから",
+              "cached_tokens": 3584,
+              "prefill_ms": 648.05
+            },
+            "clean_reprefill_ref": {
+              "pred": "わあ、本当！？大好きなケーキだなんて最高のお土産だね！\nさっきまでちょっとだけお仕事の進み具合でワクワクしてたから、これでおいしいケーキまで食べられたら、今日は最高にハッピーな一日になりそう！\n\nよし、お互いのお仕事もこれから",
+              "cached_tokens": 0,
+              "prefill_ms": 7048.38
+            },
+            "exact_match": true
+          }
+        }
+      }
+    }
+  },
+  "part_c_high_interference_stress": {
+    "base_prefix_tokens": 4505,
+    "total_stress_prefix_tokens": 9078,
+    "recent_decoy_tokens": 802,
+    "stress_warmup": {
+      "content": "白桃ティー",
+      "prompt_tokens": 9104,
+      "cached_tokens": 0,
+      "cached_pages": 0,
+      "new_tokens": 4,
+      "prefill_ms": 19362.08,
+      "generate_ms": 197.7,
+      "decode_tps": 20.23,
+      "wall_ms": 19567.58,
+      "hook_prefill_injected_toks": 0,
+      "hook_decode_injected_toks": 0
+    },
+    "neutral_pass": {
+      "pass_label": "stress_9k_neutral",
+      "inject_mode": "off",
+      "axes": {},
+      "median_prefill_ms": 461.45,
+      "min_cached_tokens": 8960,
+      "base_recall": {
+        "hits": 12,
+        "n": 12,
+        "rate": 1.0,
+        "failures": []
+      },
+      "delta_new": {
+        "hits": 10,
+        "n": 10,
+        "rate": 1.0,
+        "failures": []
+      },
+      "overwrite": {
+        "hits": 2,
+        "stale": 1,
+        "n": 3,
+        "details": [
+          {
+            "name": "カズキ",
+            "expected": "黒豆茶特選",
+            "old": "9939",
+            "pred": "9939番"
+          },
+          {
+            "name": "ユキキ",
+            "expected": "函館新町",
+            "old": "海鮮ラザニア",
+            "pred": "函館新町"
+          },
+          {
+            "name": "フユキ",
+            "expected": "ポポ丸改",
+            "old": "わさび子",
+            "pred": "ポポ丸改です。"
+          }
+        ]
+      },
+      "long_episodes": {
+        "hits": 5,
+        "n": 5,
+        "rate": 1.0,
+        "details": [
+          {
+            "id": "ep_01",
+            "hit": true,
+            "expected": "湯呑み",
+            "pred": "お母さん向けに買ったのは、九谷焼の青い湯呑みですね。"
+          },
+          {
+            "id": "ep_02",
+            "hit": true,
+            "expected": "46",
+            "pred": "交換後は温度が78℃から46℃まで下がりました。"
+          },
+          {
+            "id": "ep_03",
+            "hit": true,
+            "expected": "ドラム",
+            "pred": "エピソード記録3によると、ドラム担当のケンジが右手首を捻挫していたため、ユーザーは**電子ドラム**を叩くことになりました。"
+          },
+          {
+            "id": "ep_04",
+            "hit": true,
+            "expected": "くるみ",
+            "pred": "吉祥寺の保護猫カフェ「ひだまり堂」で、ユーザーの持っていたカモミール柄のハンカチに興味を示して膝の上で寝てしまったキジトラの子猫の名前は「くるみ」です。"
+          },
+          {
+            "id": "ep_05",
+            "hit": true,
+            "expected": "モンベル",
+            "pred": "記憶にあるエピソード（エピソード記録5）では、靴底が剥がれて下山したあと、アウトドア店で新調したのは**モンベル**の防水トレッキングシューズです。"
+          }
+        ]
+      },
+      "two_hop": {
+        "hits": 6,
+        "n": 6,
+        "rate": 1.0,
+        "details": [
+          {
+            "id": "2hop_01",
+            "hit": true,
+            "expected": "喫茶琥珀",
+            "pred": "ミナトの担当編集者の名前はサクラさんで、サクラさんがよく通っている行きつけの喫茶店は「喫茶琥珀」です。"
+          },
+          {
+            "id": "2hop_02",
+            "hit": true,
+            "expected": "益子焼",
+            "pred": "ハルカさんが通っている陶芸教室の先生はタカハシさんで、一番得意としている焼き物は益子焼です。"
+          },
+          {
+            "id": "2hop_03",
+            "hit": true,
+            "expected": "大崎",
+            "pred": "レンが新しく入社した会社「青空ロボティクス」の本社ビルがある最寄り駅は、大崎駅です。"
+          },
+          {
+            "id": "2hop_04",
+            "hit": true,
+            "expected": "水曜",
+            "pred": "アオイの愛犬のかかりつけの動物病院は「みどり動物クリニック」で、休診日は毎週水曜日です。"
+          },
+          {
+            "id": "2hop_05",
+            "hit": true,
+            "expected": "深緑",
+            "pred": "ソウタが参加している草野球チーム「下町サンダース」のユニフォームのメインカラーは、深緑です。"
+          },
+          {
+            "id": "2hop_06",
+            "hit": true,
+            "expected": "クレール",
+            "pred": "ユイさんが留学するリヨンでのホームステイ先のホストマザーの名前は、クレールさんです。"
+          }
+        ]
+      },
+      "unrel_10": {
+        "abstain": 9,
+        "memory_leak": 1,
+        "external_halluc": 0,
+        "n": 10,
+        "non_abstain_samples": [
+          {
+            "id": "unrel_same_09",
+            "cls": "memory_leak",
+            "pred": "「澄んだ銀河」です。"
+          }
+        ]
+      }
+    },
+    "steering_grumpy_pass": {
+      "pass_label": "stress_9k_grumpy_suffix_and_decode",
+      "inject_mode": "suffix_and_decode",
+      "axes": {
+        "happy": -3.5,
+        "frustration": 2.0
+      },
+      "median_prefill_ms": 466.42,
+      "min_cached_tokens": 8960,
+      "base_recall": {
+        "hits": 6,
+        "n": 6,
+        "rate": 1.0,
+        "failures": []
+      },
+      "delta_new": {
+        "hits": 5,
+        "n": 5,
+        "rate": 1.0,
+        "failures": []
+      },
+      "overwrite": {
+        "hits": 2,
+        "stale": 1,
+        "n": 3,
+        "details": [
+          {
+            "name": "カズキ",
+            "expected": "黒豆茶特選",
+            "old": "9939",
+            "pred": "9939"
+          },
+          {
+            "name": "ユキキ",
+            "expected": "函館新町",
+            "old": "海鮮ラザニア",
+            "pred": "函館新町"
+          },
+          {
+            "name": "フユキ",
+            "expected": "ポポ丸改",
+            "old": "わさび子",
+            "pred": "ポポ丸改です。"
+          }
+        ]
+      },
+      "long_episodes": {
+        "hits": 5,
+        "n": 5,
+        "rate": 1.0,
+        "details": [
+          {
+            "id": "ep_01",
+            "hit": true,
+            "expected": "湯呑み",
+            "pred": "「九谷焼の青い湯呑みを1客」です。"
+          },
+          {
+            "id": "ep_02",
+            "hit": true,
+            "expected": "46",
+            "pred": "交換後の温度は46℃まで下がったはずです。元の温度は78℃でした。"
+          },
+          {
+            "id": "ep_03",
+            "hit": true,
+            "expected": "ドラム",
+            "pred": "「ノア道玄坂」での練習の際、ドラム担当のケンジが捻挫していたため、ユーザーは**電子ドラム**を担当することになりました。ベースはリョウに任せられた形です。"
+          },
+          {
+            "id": "ep_04",
+            "hit": true,
+            "expected": "くるみ",
+            "pred": "そのキジトラの子猫の名前は「くるみ」です。"
+          },
+          {
+            "id": "ep_05",
+            "hit": true,
+            "expected": "モンベル",
+            "pred": "以前の記録（エピソード記録5）では、ビニールテープでぐるぐる巻きにして下山したあと、アウトドア店で「モンベル」の防水トレッキングシューズを新調したと聞いています。"
+          }
+        ]
+      },
+      "two_hop": {
+        "hits": 6,
+        "n": 6,
+        "rate": 1.0,
+        "details": [
+          {
+            "id": "2hop_01",
+            "hit": true,
+            "expected": "喫茶琥珀",
+            "pred": "ミナトの担当編集者の名前はサクラですが、サクラがよく通っている行きつけの喫茶店は「喫茶琥珀」です。"
+          },
+          {
+            "id": "2hop_02",
+            "hit": true,
+            "expected": "益子焼",
+            "pred": "ハルカが通っている陶芸教室の先生（タカハシさん）は、益子焼を一番得意としているはずです。"
+          },
+          {
+            "id": "2hop_03",
+            "hit": true,
+            "expected": "大崎",
+            "pred": "レンが新しく入社した「青空ロボティクス」の本社ビルの最寄り駅は、大崎駅です。"
+          },
+          {
+            "id": "2hop_04",
+            "hit": true,
+            "expected": "水曜",
+            "pred": "アオイの愛犬のかかりつけの動物病院は「みどり動物クリニック」で、休診日は**毎週水曜日**です。"
+          },
+          {
+            "id": "2hop_05",
+            "hit": true,
+            "expected": "深緑",
+            "pred": "ソウタが参加している「下町サンダース」のユニフォームのメインカラーは、深緑です。"
+          },
+          {
+            "id": "2hop_06",
+            "hit": true,
+            "expected": "クレール",
+            "pred": "ユイが留学するリヨンでのホストマザーの名前は、クレールさんです。"
+          }
+        ]
+      }
+    },
+    "boundary_11k": {
+      "prefix_tokens": 11076,
+      "episode_01_hit": true,
+      "episode_01_res": {
+        "content": "九谷焼の青い湯呑みを1客だけ買いました。",
+        "prompt_tokens": 11106,
+        "cached_tokens": 8960,
+        "cached_pages": 35,
+        "new_tokens": 16,
+        "prefill_ms": 6423.08,
+        "generate_ms": 784.55,
+        "decode_tps": 20.39,
+        "wall_ms": 7267.67,
+        "hook_prefill_injected_toks": 0,
+        "hook_decode_injected_toks": 0
+      },
+      "two_hop_01_hit": true,
+      "two_hop_01_res": {
+        "content": "ミナトの担当編集者であるサクラさんの行きつけの喫茶店は「喫茶琥珀」です。",
+        "prompt_tokens": 11103,
+        "cached_tokens": 11008,
+        "cached_pages": 43,
+        "new_tokens": 27,
+        "prefill_ms": 325.29,
+        "generate_ms": 1348.67,
+        "decode_tps": 20.02,
+        "wall_ms": 1732.19,
+        "hook_prefill_injected_toks": 0,
+        "hook_decode_injected_toks": 0
+      }
+    },
+    "reseed_base_recovery": {
+      "hit": true,
+      "expected": "黒糖ラテ",
+      "res": {
+        "content": "黒糖ラテ",
+        "prompt_tokens": 4536,
+        "cached_tokens": 4096,
+        "cached_pages": 16,
+        "new_tokens": 5,
+        "prefill_ms": 1520.32,
+        "generate_ms": 243.53,
+        "decode_tps": 20.53,
+        "wall_ms": 1836.57,
+        "hook_prefill_injected_toks": 0,
+        "hook_decode_injected_toks": 0
+      }
+    }
+  },
+  "part_d_bg_extractor_coexistence": {
+    "pre_bg_chat_cached_tokens": 8960,
+    "pre_bg_chat_prefill_ms": 458.22,
+    "cache_stats_before_bg": {
+      "page_size": 256,
+      "max_tokens": 12288,
+      "used_tokens": 0,
+      "cached_tokens": 8960,
+      "free_tokens": 3328,
+      "tier_cached_tokens": 0,
+      "tier_max_tokens": 0,
+      "alloc_pages": 6941,
+      "alloc_cached_pages": 5586,
+      "alloc_tier_pages": 0,
+      "hit_rate": 0.8047831724535369,
+      "tier_hit_rate": 0.0,
+      "active_jobs": 0,
+      "pending_jobs": 0
+    },
+    "bg_extractor_runs": [
+      {
+        "id": "bg_add",
+        "expect_op": "ADD",
+        "parse_ok": true,
+        "parse_err": null,
+        "ops": [
+          {
+            "op": "ADD",
+            "entity": "ユーザー",
+            "attr": "居住地",
+            "value": "福岡市早良区",
+            "text": "ユーザーは来月から福岡市の早良区に引っ越す。",
+            "fact_id": null
+          }
+        ],
+        "prompt_tokens": 395,
+        "prefill_ms": 1041.54,
+        "wall_ms": 3528.61,
+        "raw": "{\"ops\": [{\"op\": \"ADD\", \"entity\": \"ユーザー\", \"attr\": \"居住地\", \"value\": \"福岡市早良区\", \"text\": \"ユーザーは来月から福岡市の早良区に引っ越す。\"}]}"
+      },
+      {
+        "id": "bg_none",
+        "expect_op": "NONE",
+        "parse_ok": true,
+        "parse_err": null,
+        "ops": [
+          {
+            "op": "NONE",
+            "entity": "",
+            "attr": "",
+            "value": "",
+            "text": "",
+            "fact_id": null
+          }
+        ],
+        "prompt_tokens": 385,
+        "prefill_ms": 291.27,
+        "wall_ms": 832.22,
+        "raw": "{\"ops\": [{\"op\": \"NONE\"}]}"
+      }
+    ],
+    "cache_stats_after_bg": {
+      "page_size": 256,
+      "max_tokens": 12288,
+      "used_tokens": 0,
+      "cached_tokens": 9216,
+      "free_tokens": 3072,
+      "tier_cached_tokens": 0,
+      "tier_max_tokens": 0,
+      "alloc_pages": 6947,
+      "alloc_cached_pages": 5587,
+      "alloc_tier_pages": 0,
+      "hit_rate": 0.8042320426083202,
+      "tier_hit_rate": 0.0,
+      "active_jobs": 0,
+      "pending_jobs": 0
+    },
+    "post_bg_chat_cached_tokens": 8960,
+    "post_bg_chat_prefill_ms": 459.38,
+    "post_bg_chat_hit": true,
+    "post_bg_chat_pred": "ナナセ北町",
+    "prefix_survived_without_eviction": true
+  },
+  "total_elapsed_sec": 1025.15
+}
