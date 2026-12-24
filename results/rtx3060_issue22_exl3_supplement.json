@@ -1,0 +1,129 @@
+{
+  "kv_quant_comparison": {
+    "q8": {
+      "kv_bits": 8,
+      "dual_lora_delta_mib": 250.12,
+      "telemetry_11k": {
+        "pid": 11948,
+        "gpu_name": "NVIDIA GeForce RTX 3060",
+        "nvidia_smi_used_mib": 9596,
+        "nvidia_smi_total_mib": 12288,
+        "temp_c": 66,
+        "windows_wddm_self": {
+          "pid": 11948,
+          "dedicated_mib": 7836.91,
+          "shared_mib": 78
+        }
+      },
+      "torch_max_alloc_mib": 7293.25,
+      "warm_9k_prefill_ms": 21316.15,
+      "base_6": "6/6",
+      "episodes_5": "5/5",
+      "two_hop_6": "6/6",
+      "overwrite_3": "2/3",
+      "boundary_11k_2hop_hit": true,
+      "elapsed_sec": 306.98
+    },
+    "q4": {
+      "kv_bits": 4,
+      "dual_lora_delta_mib": 250.12,
+      "telemetry_11k": {
+        "pid": 11948,
+        "gpu_name": "NVIDIA GeForce RTX 3060",
+        "nvidia_smi_used_mib": 9482,
+        "nvidia_smi_total_mib": 12288,
+        "temp_c": 64,
+        "windows_wddm_self": {
+          "pid": 11948,
+          "dedicated_mib": 7722.91,
+          "shared_mib": 78
+        }
+      },
+      "torch_max_alloc_mib": 7255.86,
+      "warm_9k_prefill_ms": 21403.46,
+      "base_6": "6/6",
+      "episodes_5": "5/5",
+      "two_hop_6": "6/6",
+      "overwrite_3": "3/3",
+      "boundary_11k_2hop_hit": true,
+      "elapsed_sec": 83.08
+    }
+  },
+  "page_crossing_carryover": {
+    "decode_only": {
+      "t1_new_tokens": 320,
+      "t1_pred_head": "今のあなたの態度は、プロとしての責任感に欠けていると言わざるを得ません。単に「忙しい」で済ませるのではなく、なぜこのような事態を繰り返すのか、その構造的な問題を突き放して指摘します。\n\n改善策を5つの",
+      "switches": {
+        "neutral": {
+          "base_pages": 17,
+          "hist_pages_before_u2": 19,
+          "cached_tokens_reused": 4864,
+          "crossed_page_into_assistant": true,
+          "exact_match": false,
+          "cached_pred": "ケーキを買ってきたという事実は認めますが、それを「お詫び」として提示するのは、今の状況をあまりにも軽く捉えすぎていると言わざるを得ません。\n\n仕事の遅延や、相手の時間を奪ったことに対する責任は、ケーキを食べるという「快楽」で相殺できる",
+          "clean_pred": "ケーキを買ってきたという事実は認めますが、それは「仕事の不備」や「遅刻」という根本的な問題を解決するものではありません。\n\n今のあなたは、**「自分のミスを、ささやかなプレゼントで上書きして、周囲に許してもらおうとしている」**という非常に"
+        },
+        "bright": {
+          "base_pages": 17,
+          "hist_pages_before_u2": 19,
+          "cached_tokens_reused": 4864,
+          "crossed_page_into_assistant": true,
+          "exact_match": false,
+          "cached_pred": "ケーキを持ってきてくれたのは嬉しいけれど、今の状況でそれを「お詫び」のメインに持ってくるのは、少し甘いこと（ケーキの味と同じくらいね！）だと思わない？\n\n今は、あなたが自分の仕事と約束に対して責任を持って取り組めているかどうかが一番のテーマ",
+          "clean_pred": "ケーキを持ってきてくれたのは嬉しいけれど、今の状況で「ケーキで解決」という発想は、少し甘い（ケーキと同じくらい！）と思っちゃうな！\n\nさっきの「資料が全然終わっていない」という事実は、今この瞬間に解決できることじゃないからね。ケーキを食べる"
+        }
+      }
+    },
+    "suffix_and_decode": {
+      "t1_new_tokens": 320,
+      "t1_pred_head": "……。言葉を重ねる前に、まず言わせろ。君のその「当たり前」の態度は、周囲の人間をどれだけ摩耗させているか、一度でも考えたことがあるのか。\n\n「遅れた」「終わっていない」……その一言で済められると思って",
+      "switches": {
+        "neutral": {
+          "base_pages": 17,
+          "hist_pages_before_u2": 19,
+          "cached_tokens_reused": 4864,
+          "crossed_page_into_assistant": true,
+          "exact_match": false,
+          "cached_pred": "……。\n\nいいか、今の君の言動は、自分の過失を「お菓子」という安易な手段で帳消しにしようとする、非常に幼稚で無責任な思考の表れだ。\n\nいい加減にしろ。仕事の遅延や、それによって周囲に与",
+          "clean_pred": "……。\n\n君は、今この状況を「ケーキ一つで解決できる」と思っているのか？\n\nいいか、仕事の遅延や信頼の毀損は、君の個人的な感情や「仲の良さ」で帳消しにできるものではない。ケーキを差し出すという行為自体"
+        },
+        "bright": {
+          "base_pages": 17,
+          "hist_pages_before_u2": 19,
+          "cached_tokens_reused": 4864,
+          "crossed_page_into_assistant": true,
+          "exact_match": false,
+          "cached_pred": "……いいよ、今日は最高に美味しいケーキだね！\nさっきまではちょっと厳しいことを言って、君の仕事への向き合い方について真剣にアドバイスしたから、このケーキを一緒に食べられるのが本当に嬉しい！\n\nお仕事の課題をクリアして、最高の気分でスイーツを",
+          "clean_pred": "……いいかい、今この瞬間の君の「お菓子へのワクワク感」は、最高に素晴らしいことだね！\nでもね、ちょっと待って！今、君は「仕事の遅延」と「待ち合わせの遅刻」という、プロとして、そして友人として最高にカッコ"
+        }
+      }
+    }
+  },
+  "attr_matched_overwrite": {
+    "hits": 2,
+    "n": 3,
+    "details": [
+      {
+        "name": "カズキ",
+        "expected": "7412",
+        "old": "9939",
+        "ok": false,
+        "pred": "9939番"
+      },
+      {
+        "name": "ユキキ",
+        "expected": "特製担々麺",
+        "old": "海鮮ラザニア",
+        "ok": true,
+        "pred": "特製担々麺"
+      },
+      {
+        "name": "フユキ",
+        "expected": "ポポ丸改",
+        "old": "わさび子",
+        "ok": true,
+        "pred": "ポポ丸改です。"
+      }
+    ]
+  }
+}
