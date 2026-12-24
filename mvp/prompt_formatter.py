@@ -16,7 +16,8 @@ from mvp.ports import MemoryRecord
 # stored memory text before embedding into system/user prompt blocks (Round 2 Suggestion S-1).
 _MEMORY_TEXT_UNSAFE_RE = re.compile(
     r"</?(?:memory_state|memory_update|conversation_summary)\b[^>]*>"
-    r"|<\|(?:turn|channel|think\||tool|tool_call|tool_response|\"\|>|image\|?|audio\|?|video\|?)>"
+    r"|<\|(?:turn|channel|think\||tool\|?|tool_call|tool_response|\"\|"
+    r"|image\|?|audio\|?|video\|?)>"
     r"|<(?:turn|channel|tool|tool_call|tool_response|image|audio|video)\|>"
     r"|<(?:\|?eos|\|?bos|pad|mask|unk)>",
     re.IGNORECASE,

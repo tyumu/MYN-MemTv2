@@ -1,15 +1,15 @@
 {
   "phase0_embeddinggemma2": {
     "model_id": "google/embeddinggemma-2",
-    "load_sec": 10.51,
-    "index_103_facts_ms": 4651.67,
+    "load_sec": 10.37,
+    "index_103_facts_ms": 4758.54,
     "calibration": {
       "dim": 256,
       "backend": "transformers",
       "device": "cpu",
       "max_length": 8192,
-      "batch_6_docs_ms": 294.51,
-      "median_query_ms": 88.52,
+      "batch_6_docs_ms": 288.08,
+      "median_query_ms": 91.47,
       "query_pos_min": 0.8035,
       "query_pos_median": 0.8462,
       "query_neg_max": 0.655,
@@ -26,10 +26,10 @@
     "search_5k_bench": {
       "num_facts": 5000,
       "dim": 256,
-      "cold_ms": 29.05,
-      "warm_median_ms": 4.81,
-      "warm_min_ms": 4.47,
-      "warm_max_ms": 6.34,
+      "cold_ms": 27.62,
+      "warm_median_ms": 5.2,
+      "warm_min_ms": 4.43,
+      "warm_max_ms": 6.11,
       "hits": 8,
       "top1_match": true,
       "sub_10ms_pass": true
@@ -85,6 +85,9 @@
       "long_off_cached_tokens": 0,
       "long_off_matches_base": true,
       "long_on_differs_from_base": true,
+      "long_on_after_off_cached_tokens": 512,
+      "long_on_after_off_matches_long_on": true,
+      "long_on_after_off_preserved_prefix": true,
       "free_tokens_before_off": 11776,
       "free_tokens_after_off": 11776,
       "zero_page_leak": true
@@ -197,14 +200,14 @@
         "turn": 1,
         "total_tokens": 3045,
         "cached_tokens": 2816,
-        "prefill_ms": 692.52,
+        "prefill_ms": 689.08,
         "hook_prefill_injected_toks": 0,
         "hook_decode_injected_toks": 0,
         "hook_fallback_skips": 0,
         "reseed_count": 0,
         "nvidia_smi_used_mib": 9458,
         "wddm_self": {
-          "pid": 14432,
+          "pid": 6196,
           "dedicated_mib": 7766.91,
           "shared_mib": 78
         }
@@ -213,36 +216,36 @@
         "turn": 6,
         "total_tokens": 3491,
         "cached_tokens": 3328,
-        "prefill_ms": 318.49,
+        "prefill_ms": 317.16,
         "hook_prefill_injected_toks": 0,
         "hook_decode_injected_toks": 0,
         "hook_fallback_skips": 0,
         "reseed_count": 0,
         "nvidia_smi_used_mib": 9458,
         "wddm_self": {
-          "pid": 14432,
+          "pid": 6196,
           "dedicated_mib": 7766.91,
           "shared_mib": 78
         }
       },
       {
         "turn": 12,
-        "total_tokens": 4038,
+        "total_tokens": 4039,
         "cached_tokens": 3840,
-        "prefill_ms": 547.41,
+        "prefill_ms": 552.15,
         "hook_prefill_injected_toks": 41,
         "hook_decode_injected_toks": 48,
         "hook_fallback_skips": 0,
         "reseed_count": 0,
         "nvidia_smi_used_mib": 9458,
         "wddm_self": {
-          "pid": 14432,
+          "pid": 6196,
           "dedicated_mib": 7766.91,
           "shared_mib": 78
         }
       }
     ],
-    "pre_9k_total_tokens": 9012,
+    "pre_9k_total_tokens": 9010,
     "pre_9k_cached_tokens": 8704,
     "pre_9k_reseed_count": 0,
     "total_consecutive_bg_jobs": 10,
@@ -251,7 +254,7 @@
     "bg_free_tokens_after": 3328,
     "bg_zero_page_leak": true,
     "post_9k_cached_tokens": 8960,
-    "post_9k_prefill_ms": 461.8,
+    "post_9k_prefill_ms": 456.41,
     "post_9k_base_hit": true,
     "prefix_survived_at_9k": true,
     "bg_events_9k": [
@@ -279,10 +282,10 @@
           "free_tokens": 3328,
           "tier_cached_tokens": 0,
           "tier_max_tokens": 0,
-          "alloc_pages": 511,
-          "alloc_cached_pages": 427,
+          "alloc_pages": 514,
+          "alloc_cached_pages": 429,
           "alloc_tier_pages": 0,
-          "hit_rate": 0.8356164383561644,
+          "hit_rate": 0.8346303501945526,
           "tier_hit_rate": 0.0,
           "active_jobs": 0,
           "pending_jobs": 0
@@ -311,10 +314,10 @@
           "free_tokens": 3328,
           "tier_cached_tokens": 0,
           "tier_max_tokens": 0,
-          "alloc_pages": 515,
-          "alloc_cached_pages": 427,
+          "alloc_pages": 518,
+          "alloc_cached_pages": 429,
           "alloc_tier_pages": 0,
-          "hit_rate": 0.829126213592233,
+          "hit_rate": 0.8281853281853282,
           "tier_hit_rate": 0.0,
           "active_jobs": 0,
           "pending_jobs": 0
@@ -341,10 +344,10 @@
           "free_tokens": 3328,
           "tier_cached_tokens": 0,
           "tier_max_tokens": 0,
-          "alloc_pages": 519,
-          "alloc_cached_pages": 427,
+          "alloc_pages": 522,
+          "alloc_cached_pages": 429,
           "alloc_tier_pages": 0,
-          "hit_rate": 0.8227360308285164,
+          "hit_rate": 0.8218390804597702,
           "tier_hit_rate": 0.0,
           "active_jobs": 0,
           "pending_jobs": 0
@@ -353,11 +356,11 @@
       }
     ],
     "maintenance_ran": true,
-    "summary_after_maint_preview": "<conversation_summary>\nマウスの操作感やドキュメントの構成方法について意見を交わした後、これまでの内容を整理し、次のステップを確認しようとしています。\n</conversation_summary>",
+    "summary_after_maint_preview": "<conversation_summary>\nマウスの加速設定の変更による操作性の向上と、差分レビューにおける図よりも表や箇条書きを優先する構成の利点について話し合っています。\n</conversation_summary>",
     "delete_zombie_check": {
       "base_has_soba": false,
       "summary_has_soba": false,
-      "allergy_query_pred": "ユーザーの食物アレルギーに関する情報は、記憶に記録されていません。",
+      "allergy_query_pred": "ユーザーに食物アレルギーがあるかという情報は、現在の記憶には記録されていません。",
       "zombie_free": true
     },
     "overwrite_cleanliness_check": {
@@ -388,7 +391,7 @@
       ]
     },
     "reseed_9500_check": {
-      "pre_reseed_tokens": 10089,
+      "pre_reseed_tokens": 10095,
       "reseed_count_after": 1,
       "reseed_triggered": true,
       "post_reseed_base_hit": true,
@@ -409,66 +412,66 @@
   "distribution_export_clean": true,
   "telemetry": {
     "after_gw": {
-      "pid": 14432,
+      "pid": 6196,
       "gpu_name": "NVIDIA GeForce RTX 3060",
       "nvidia_smi_used_mib": 8810,
       "nvidia_smi_total_mib": 12288,
-      "temp_c": 49,
+      "temp_c": 63,
       "windows_wddm_self": {
-        "pid": 14432,
+        "pid": 6196,
         "dedicated_mib": 7118.9,
         "shared_mib": 76
       }
     },
     "after_dual_lora": {
-      "pid": 14432,
+      "pid": 6196,
       "gpu_name": "NVIDIA GeForce RTX 3060",
       "nvidia_smi_used_mib": 9104,
       "nvidia_smi_total_mib": 12288,
-      "temp_c": 53,
+      "temp_c": 60,
       "windows_wddm_self": {
-        "pid": 14432,
+        "pid": 6196,
         "dedicated_mib": 7412.9,
         "shared_mib": 78
       }
     },
     "at_9k": {
-      "pid": 14432,
+      "pid": 6196,
       "gpu_name": "NVIDIA GeForce RTX 3060",
       "nvidia_smi_used_mib": 9458,
       "nvidia_smi_total_mib": 12288,
-      "temp_c": 62,
+      "temp_c": 61,
       "windows_wddm_self": {
-        "pid": 14432,
+        "pid": 6196,
         "dedicated_mib": 7766.91,
         "shared_mib": 78
       }
     },
     "peak": {
-      "pid": 14432,
+      "pid": 6196,
       "gpu_name": "NVIDIA GeForce RTX 3060",
       "nvidia_smi_used_mib": 9466,
       "nvidia_smi_total_mib": 12288,
-      "temp_c": 66,
+      "temp_c": 62,
       "windows_wddm_self": {
-        "pid": 14432,
+        "pid": 6196,
         "dedicated_mib": 7774.91,
         "shared_mib": 78
       }
     },
     "torch_max_alloc_mib": 7393.77,
     "after_unload": {
-      "pid": 14432,
+      "pid": 6196,
       "gpu_name": "NVIDIA GeForce RTX 3060",
       "nvidia_smi_used_mib": 2052,
       "nvidia_smi_total_mib": 12288,
       "temp_c": 56,
       "windows_wddm_self": {
-        "pid": 14432,
+        "pid": 6196,
         "dedicated_mib": 360.86,
         "shared_mib": 78
       }
     }
   },
-  "total_elapsed_sec": 289.83
+  "total_elapsed_sec": 291.55
 }

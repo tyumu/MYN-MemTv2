@@ -187,7 +187,7 @@ class SessionOrchestrator:
         self.base_prompt_hash: str = ""
         self.reseed_count: int = 0
         self.ema_axes: dict[str, float] = {}
-        self._last_turn_prev_ema: dict[str, float] = {}
+        self._last_turn_prev_ema: dict[str, float] | None = None
         self.last_afterglow_axes: dict[str, float] = {}
         self.last_turn_axes: dict[str, float] = {}
         self.last_recalled_fact_ids: list[int] = []
@@ -579,11 +579,12 @@ class SessionOrchestrator:
 
         Carbon Audit W-1: backfills any missing embeddings on CPU BEFORE acquiring the GPU lock.
         """
-        eff_ema = (
-            dict(ema_axes)
-            if ema_axes is not None
-            else dict(self._last_turn_prev_ema or self.ema_axes)
-        )
+        if ema_axes is not None:
+            eff_ema = dict(ema_axes)
+        elif self._last_turn_prev_ema is not None:
+            eff_ema = dict(self._last_turn_prev_ema)
+        else:
+            eff_ema = dict(self.ema_axes)
 
         def _bg_task() -> ExtractionReport:
             pre_extractor = MemoryExtractor(

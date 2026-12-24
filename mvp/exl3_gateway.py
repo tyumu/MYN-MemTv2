@@ -36,6 +36,7 @@ _GEMMA4_CONTROL_TOKENS = (
     "<channel|>",
     "<|think|>",
     "<|tool>",
+    "<|tool|>",
     "<tool|>",
     "<|tool_call>",
     "<tool_call|>",
@@ -481,15 +482,30 @@ class ExLlamaV3Gateway:
 
     @contextlib.contextmanager
     def _ephemeral_uncached_pages(self) -> Iterator[None]:
-        """Isolate `cache_prompt=False` calls from PageTable reads and reclaim their pages on exit (W-1).
+        """Isolate `cache_prompt=False` calls from PageTable reads/writes and reclaim their pages (W-1, #33).
 
-        Prevents both:
-          1. Cross-LoRA KV page reuse when `enable_lora=False` shares a >=256-tok prefix with chat.
-          2. Tree-LRU eviction of a paused 9k+ conversation Prefix KV during repeated idle background jobs.
+        Prevents all three failure modes:
+          1. Cross-LoRA KV page reads when `enable_lora=False` shares a >=256-tok prefix with chat.
+          2. `Job.hash_completed_page()` overwriting/evicting an existing LoRA-ON cached page with
+             the same `phash` (causing chimeric Global LoRA-OFF + SWA LoRA-ON reuse on the next turn).
+          3. Tree-LRU eviction of a paused 9k+ conversation Prefix KV during repeated idle background jobs.
         """
         pt = self.gen.pagetable
-        pre_hashes = set(pt.unreferenced_pages.keys())
         orig_alloc = pt.allocate_pages
+        allocated_pages: list[Any] = []
+
+        # Resolve upstream Job class (or injected test mock) to suppress page hashing & recurrent stashing
+        job_cls = getattr(self, "_job_cls", None)
+        if job_cls is None:
+            try:
+                from exllamav3.generator.job import Job as _ExlJob
+
+                job_cls = _ExlJob
+            except ImportError:
+                job_cls = None
+
+        orig_hash_page = getattr(job_cls, "hash_completed_page", None) if job_cls is not None else None
+        orig_stash_rec = getattr(job_cls, "maybe_stash_recurrent", None) if job_cls is not None else None
 
         def _uncached_alloc(
             page_hashes: list[Any],
@@ -498,21 +514,37 @@ class ExLlamaV3Gateway:
             protected_hashes: set[Any] | None = None,
             restore_limit: int | None = None,
         ) -> Any:
-            return orig_alloc(
+            res = orig_alloc(
                 [],
                 int(new_unique_pages) + len(page_hashes),
                 None,
                 protected_hashes=protected_hashes,
                 restore_limit=0,
             )
+            if isinstance(res, tuple) and res and isinstance(res[0], list):
+                allocated_pages.extend(res[0])
+            return res
 
         pt.allocate_pages = _uncached_alloc
+        if job_cls is not None and orig_hash_page is not None:
+            job_cls.hash_completed_page = lambda *_a, **_kw: None
+        if job_cls is not None and orig_stash_rec is not None:
+            job_cls.maybe_stash_recurrent = lambda *_a, **_kw: None
         try:
             yield
         finally:
             pt.allocate_pages = orig_alloc
-            for cp in list(pt.unreferenced_pages.values()):
-                if cp.phash not in pre_hashes and cp.kv_position > 0:
+            if job_cls is not None and orig_hash_page is not None:
+                job_cls.hash_completed_page = orig_hash_page
+            if job_cls is not None and orig_stash_rec is not None:
+                job_cls.maybe_stash_recurrent = orig_stash_rec
+            seen_ids: set[int] = set()
+            for cp in allocated_pages:
+                cid = id(cp)
+                if cid in seen_ids:
+                    continue
+                seen_ids.add(cid)
+                if getattr(cp, "ref_count", 0) == 0 and getattr(cp, "kv_position", 0) > 0:
                     cp.clear()
             rc = getattr(self.gen, "recurrent_cache", None)
             if rc is not None:

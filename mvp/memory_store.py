@@ -25,6 +25,7 @@ import re
 import sqlite3
 import threading
 import time
+import unicodedata
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -85,6 +86,13 @@ _PII_PATTERN = re.compile(
     r"|(?<!\d)0[5789]0\d{8}(?!\d)"
     r"|(?<!\d)\d{3}-\d{4}(?!\d))"
 )
+_DASH_TRANSLATION = str.maketrans("−ー―‐–—ｰ", "-------")
+
+
+def _contains_pii(text: str) -> bool:
+    """Normalize NFKC & fullwidth dashes before PII scanning so fullwidth phone/postal strings are caught."""
+    norm = unicodedata.normalize("NFKC", text).translate(_DASH_TRANSLATION)
+    return bool(_PII_PATTERN.search(norm))
 
 
 def _is_numeric_str(value: str) -> bool:
@@ -689,7 +697,7 @@ class MemoryStore:
     def add_internal_log(
         self, content: str, *, kind: str = "thought", anonymized: bool = False
     ) -> int:
-        if anonymized and _PII_PATTERN.search(content):
+        if anonymized and _contains_pii(content):
             raise ValueError("Refusing to mark internal_log with PII-like pattern as anonymized=True")
         now = time.time()
         with self._lock:
@@ -785,7 +793,7 @@ class MemoryStore:
         anon_logs = [
             log
             for log in self.list_internal_logs(anonymized_only=True)
-            if not _PII_PATTERN.search(log.content)
+            if not _contains_pii(log.content)
         ]
         safe_instincts = {
             st.key: st.value

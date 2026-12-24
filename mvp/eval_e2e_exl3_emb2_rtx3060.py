@@ -294,12 +294,16 @@ def run_strict_e2e(
             r_nz_on_2 = gw.chat(probe_msgs, max_tokens=48, temperature=0.0, enable_lora=True)
             trace_on_2 = dict(lora_trace)
 
-            # Round 2 WARNING-1 proof: populate >=256-tok prefix with LoRA ON (`cache_prompt=True`),
-            # then run SAME >=256-tok prompt with `enable_lora=False, cache_prompt=False`.
+            # Round 2 WARNING-1 & Round 3 WARNING-R3-1 round-trip proof:
+            # 1) Populate >=256-tok prefix with LoRA ON (`cache_prompt=True`)
+            # 2) Run SAME >=256-tok prompt with `enable_lora=False, cache_prompt=False`
+            # 3) Re-run SAME >=256-tok prompt with `enable_lora=True, cache_prompt=True`
+            #    and verify the original LoRA-ON pages survived intact (cache hit >= 512, exact match!).
             r_long_on = gw.chat(long_probe_msgs, max_tokens=48, temperature=0.0, enable_lora=True, cache_prompt=True)
             stats_before_long_off = gw.gen.get_cache_stats()
             r_long_off = gw.chat(long_probe_msgs, max_tokens=48, temperature=0.0, enable_lora=False, cache_prompt=False)
             stats_after_long_off = gw.gen.get_cache_stats()
+            r_long_on_after_off = gw.chat(long_probe_msgs, max_tokens=48, temperature=0.0, enable_lora=True, cache_prompt=True)
         finally:
             _ExlLinear.apply_lora = _orig_apply_lora
 
@@ -340,6 +344,9 @@ def run_strict_e2e(
                 "long_off_cached_tokens": r_long_off.cache_n,
                 "long_off_matches_base": r_long_off.content == r_long_base.content,
                 "long_on_differs_from_base": r_long_on.content != r_long_base.content,
+                "long_on_after_off_cached_tokens": r_long_on_after_off.cache_n,
+                "long_on_after_off_matches_long_on": r_long_on_after_off.content == r_long_on.content,
+                "long_on_after_off_preserved_prefix": r_long_on_after_off.cache_n >= 512,
                 "free_tokens_before_off": stats_before_long_off.get("free_tokens", -1),
                 "free_tokens_after_off": stats_after_long_off.get("free_tokens", -1),
                 "zero_page_leak": stats_after_long_off.get("free_tokens", -1) == stats_before_long_off.get("free_tokens", -2),
