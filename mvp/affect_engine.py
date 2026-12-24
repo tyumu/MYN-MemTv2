@@ -1,14 +1,16 @@
 """Pure-Python domain math for MYN vividness (V_e), power-law decay, spacing effect, and affect afterglow.
 
-Design principles (MYN North Star + Issue #25 Pivot + 2026-10-13 Calibration):
+Design principles (MYN North Star + Issue #25 Pivot + 2026-10-13 Calibration + Round 1 Audit Fixes):
   - ZERO prompt-based emotion acting or self-reported importance labels.
   - Strict separation of affective/relational axes vs. physiological axes:
     physiological drives (e.g. `sleepy_tone`, `hunger`) do NOT inflate memory vividness
     and are NEVER persisted as emotional afterglow on factual memories.
-  - Power-law forgetting (`t0=2.0 days, beta0=0.35, tau=0.10`) with spacing-effect
-    rehearsal strengthening and gentle affective reconsolidation (`eta=0.05`).
-  - Hard per-axis safety clamping when composing `state_axes + afterglow_axes`
-    to prevent steering-induced repetition collapse.
+  - Calibrated EmbeddingGemma 2 (MRL 256d Japanese) defaults (`query_sim_floor=0.74`,
+    `rehearsal_sim_threshold=0.76`, `doc_sim_floor=0.72`) above observed unrelated `neg_max=0.6550`.
+  - Turn-to-turn affective EMA (`update_ema_axes`) so phasic shift `kappa_shift` is active.
+  - Similarity-weighted reconsolidation (`eta * arousal * similarity_weight`) to avoid
+    bleeding emotions onto loosely related memories.
+  - Hard per-axis safety clamping when composing `state_axes + afterglow_axes`.
 """
 
 from __future__ import annotations
@@ -34,7 +36,6 @@ AXIS_ALIASES: dict[str, str] = {
 }
 
 # Calibrated safe operating bounds on Gemma 4 12B EXL3 4.0bpw (L24..41)
-# Derived from 2026-10-06 multi-axis calibration + 2026-12-24 Issue #22 review.
 AXIS_SAFETY_BOUNDS: dict[str, tuple[float, float]] = {
     "happy": (-3.5, 4.0),
     "frustration": (0.0, 2.5),
@@ -63,11 +64,18 @@ AFFECT_AROUSAL_WEIGHTS: dict[str, float] = {
     "shy": 0.7,
 }
 
-# Calibrated freshness & vividness defaults (2026-10-13 + 2026-12-16)
+# Calibrated freshness & vividness defaults (2026-10-13 + 2026-12-25 real EmbeddingGemma 2)
 DEFAULT_T0_DAYS: float = 2.0
 DEFAULT_BETA0: float = 0.35
 DEFAULT_MIN_BETA: float = 0.15
 DEFAULT_FORGET_TAU: float = 0.10
+
+# Real Japanese EmbeddingGemma 2 MRL-256 calibrated thresholds (neg_max=0.6550, pos_min=0.8180)
+DEFAULT_AFTERGLOW_SIM_FLOOR: float = 0.74
+DEFAULT_AFTERGLOW_SIM_CEIL: float = 0.90
+DEFAULT_REHEARSAL_SIM_THRESHOLD: float = 0.76
+DEFAULT_DOC_SIM_FLOOR: float = 0.72
+DEFAULT_DOC_SIM_CEIL: float = 0.94
 
 
 def normalize_axis_name(name: str) -> str:
@@ -115,6 +123,25 @@ def clamp_steering_axes(
     return out
 
 
+def update_ema_axes(
+    prev_ema: Mapping[str, float] | None,
+    current_axes: Mapping[str, float] | None,
+    *,
+    alpha: float = 0.30,
+    min_abs: float = 0.02,
+) -> dict[str, float]:
+    """Update turn-to-turn exponential moving average of affective axes (Carbon Audit W-5)."""
+    a = max(0.0, min(1.0, float(alpha)))
+    prev = filter_affective_axes(prev_ema, min_abs=0.0)
+    cur = filter_affective_axes(current_axes, min_abs=0.0)
+    out: dict[str, float] = {}
+    for axis in set(prev.keys()) | set(cur.keys()):
+        val = (1.0 - a) * float(prev.get(axis, 0.0)) + a * float(cur.get(axis, 0.0))
+        if abs(val) >= min_abs:
+            out[axis] = round(val, 4)
+    return out
+
+
 def _weighted_l2(
     a: Mapping[str, float], b: Mapping[str, float] | None = None
 ) -> float:
@@ -135,15 +162,13 @@ def compute_affective_arousal(
     kappa_mag: float = 0.20,
 ) -> float:
     """Compute affective arousal A_e in [0, 1], ignoring all physiological axes."""
-    if not current_axes:
-        return 0.0
     aff_cur = filter_affective_axes(current_axes, min_abs=0.0)
-    if not aff_cur:
+    aff_ema = filter_affective_axes(ema_axes, min_abs=0.0) if ema_axes is not None else None
+    if not aff_cur and not aff_ema:
         return 0.0
-    aff_ema = filter_affective_axes(ema_axes, min_abs=0.0) if ema_axes else {}
     aff_rest = filter_affective_axes(rest_axes, min_abs=0.0) if rest_axes else {}
 
-    shift_norm = _weighted_l2(aff_cur, aff_ema) if ema_axes is not None else 0.0
+    shift_norm = _weighted_l2(aff_cur, aff_ema) if aff_ema is not None else 0.0
     mag_norm = _weighted_l2(aff_cur, aff_rest)
     raw = kappa_shift * shift_norm + kappa_mag * mag_norm
     return round(max(0.0, min(1.0, math.tanh(raw))), 4)
@@ -153,15 +178,10 @@ def compute_embedding_surprise(
     max_cos_sim: float | None,
     *,
     is_contradiction: bool = False,
-    sim_floor: float = 0.55,
-    sim_ceil: float = 0.90,
+    sim_floor: float = DEFAULT_DOC_SIM_FLOOR,
+    sim_ceil: float = DEFAULT_DOC_SIM_CEIL,
 ) -> float:
-    """Compute novelty / associative surprise U_e in [0, 1] from embedding similarity.
-
-    - Completely novel memory (no close neighbor, or `max_cos_sim <= sim_floor`) -> high U_e.
-    - Near-duplicate memory (`max_cos_sim >= sim_ceil`) -> low U_e.
-    - Entity/attribute contradiction (overwrite shock) boosts U_e toward >= 0.70.
-    """
+    """Compute novelty / associative surprise U_e in [0, 1] from doc-to-doc embedding similarity."""
     if max_cos_sim is None:
         novelty = 0.50
     else:
@@ -224,23 +244,24 @@ def compute_rehearsal_update(
     t0_days: float = DEFAULT_T0_DAYS,
     beta0: float = DEFAULT_BETA0,
     min_beta: float = DEFAULT_MIN_BETA,
-) -> tuple[float, float, int]:
+) -> tuple[float, float, int, bool]:
     """Apply spacing-effect rehearsal update upon memory recall hit.
 
-    Immediate repetition (dt ~ 0 -> 1 - freshness ~ 0) yields negligible boost, whereas
-    spaced recall after partial decay raises strength S_m and flattens decay_beta.
+    Returns `(new_strength, new_beta, new_count, spaced_hit)`.
+    `spaced_hit` is True only when `spacing_gain >= 0.02`, so immediate repetition does NOT
+    artificially reset the forgetting timer (Carbon Audit W-5).
     """
     sim = max(0.0, min(1.0, float(similarity)))
     fresh = compute_freshness(dt_days, t0_days=t0_days, beta=decay_beta)
     spacing_gain = max(0.0, 1.0 - fresh)
+    spaced_hit = spacing_gain >= 0.02
     new_strength = float(strength) + kappa_reh * (1.0 - float(strength)) * sim * spacing_gain
     new_strength = round(max(0.05, min(1.0, new_strength)), 4)
 
-    # Only count as a spaced rehearsal if meaningful decay elapsed (or first spaced recall)
-    new_count = int(recall_count) + (1 if spacing_gain >= 0.02 else 0)
+    new_count = int(recall_count) + (1 if spaced_hit else 0)
     new_beta = max(min_beta, beta0 * ((1.0 + 0.4 * new_count) ** (-0.25)))
     new_beta = round(min(float(decay_beta), new_beta), 4)
-    return new_strength, new_beta, new_count
+    return new_strength, new_beta, new_count, spaced_hit
 
 
 def reconsolidate_affect(
@@ -249,11 +270,13 @@ def reconsolidate_affect(
     current_arousal: float,
     *,
     base_rate: float = 0.05,
+    similarity_weight: float = 1.0,
 ) -> dict[str, float]:
-    """Gentle affective reconsolidation on recall hit (physiological axes excluded)."""
+    """Gentle similarity-weighted affective reconsolidation on recall hit (physiological excluded)."""
     base = filter_affective_axes(stored_affect, min_abs=0.0)
     cur = filter_affective_axes(current_axes, min_abs=0.0)
-    eta = max(0.0, min(0.25, float(base_rate) * max(0.0, min(1.0, float(current_arousal)))))
+    w_sim = max(0.0, min(1.0, float(similarity_weight)))
+    eta = max(0.0, min(0.25, float(base_rate) * max(0.0, min(1.0, float(current_arousal))) * w_sim))
     if eta <= 0.0 or (not cur and not base):
         return filter_affective_axes(base)
 
@@ -266,9 +289,12 @@ def reconsolidate_affect(
 
 
 def calibrate_similarity(
-    cos_sim: float, *, sim_floor: float = 0.62, sim_ceil: float = 0.88
+    cos_sim: float,
+    *,
+    sim_floor: float = DEFAULT_AFTERGLOW_SIM_FLOOR,
+    sim_ceil: float = DEFAULT_AFTERGLOW_SIM_CEIL,
 ) -> float:
-    """Map raw EmbeddingGemma 2 cosine similarity (skewed high) into [0, 1] hit weight."""
+    """Map raw cosine similarity into calibrated [0, 1] hit weight."""
     span = max(1e-6, sim_ceil - sim_floor)
     return max(0.0, min(1.0, (float(cos_sim) - sim_floor) / span))
 
@@ -276,8 +302,8 @@ def calibrate_similarity(
 def synthesize_afterglow(
     hits: Sequence[tuple[MemoryRecord, float, float]],
     *,
-    sim_floor: float = 0.62,
-    sim_ceil: float = 0.88,
+    sim_floor: float = DEFAULT_AFTERGLOW_SIM_FLOOR,
+    sim_ceil: float = DEFAULT_AFTERGLOW_SIM_CEIL,
     gain: float = 0.45,
     top_k: int = 3,
 ) -> dict[str, float]:

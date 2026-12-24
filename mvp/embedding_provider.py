@@ -1,26 +1,55 @@
 """EmbeddingGemma 2 (CPU, 270M text-only, MRL) provider + binary vector utilities.
 
-Implements `mvp.ports.EmbeddingProvider` for:
+Implements `mvp.ports.EmbeddingProvider` (with provider-specific `EmbeddingCalibration`,
+Carbon Audit C-2 & W-6):
   1. `EmbeddingGemma2Provider`: loads `google/embeddinggemma-2` (Apache 2.0) on CPU in
      text-only mode (`vision_config=None, audio_config=None` -> ~270M params, 0 MiB VRAM)
-     with float32/bfloat16 (never float16, per official EmbeddingGemma 2 docs), asymmetric
-     official retrieval prefixes, and Matryoshka Representation Learning (MRL) truncation
-     (`128 / 256 / 512 / 768`).
+     with float32/bfloat16 (never float16), official 8,192-tok max_length, asymmetric
+     retrieval prefixes, MRL truncation (`128 / 256 / 512 / 768`), and safe fallback from
+     `sentence-transformers >= 6.1.0` to `transformers`.
   2. `HashNGramEmbeddingProvider`: zero-dependency deterministic Japanese character n-gram
-     hash embedder for fast offline CPU unit tests.
+     hash embedder for offline CPU unit tests with its own calibration profile.
 """
 
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
 import re
 import struct
 from collections.abc import Sequence
 from typing import Any
 
+from mvp.affect_engine import (
+    DEFAULT_AFTERGLOW_SIM_CEIL,
+    DEFAULT_AFTERGLOW_SIM_FLOOR,
+    DEFAULT_DOC_SIM_CEIL,
+    DEFAULT_DOC_SIM_FLOOR,
+    DEFAULT_REHEARSAL_SIM_THRESHOLD,
+)
+from mvp.ports import EmbeddingCalibration
+
+logger = logging.getLogger(__name__)
+
 QUERY_PREFIX = "task: search result | query: "
 VALID_MRL_DIMS = (128, 256, 512, 768)
+
+EMBEDDINGGEMMA2_CALIBRATION = EmbeddingCalibration(
+    query_sim_floor=DEFAULT_AFTERGLOW_SIM_FLOOR,
+    query_sim_ceil=DEFAULT_AFTERGLOW_SIM_CEIL,
+    rehearsal_sim_threshold=DEFAULT_REHEARSAL_SIM_THRESHOLD,
+    doc_sim_floor=DEFAULT_DOC_SIM_FLOOR,
+    doc_sim_ceil=DEFAULT_DOC_SIM_CEIL,
+)
+
+HASH_NGRAM_CALIBRATION = EmbeddingCalibration(
+    query_sim_floor=0.15,
+    query_sim_ceil=0.80,
+    rehearsal_sim_threshold=0.25,
+    doc_sim_floor=0.20,
+    doc_sim_ceil=0.90,
+)
 
 
 def format_document_prompt(text: str, title: str = "") -> str:
@@ -80,6 +109,15 @@ def unpack_embedding(blob: bytes | memoryview) -> list[float]:
     return list(struct.unpack(f"<{n}f", raw))
 
 
+def _parse_version_tuple(ver: str) -> tuple[int, int]:
+    parts = re.findall(r"\d+", ver)
+    if len(parts) >= 2:
+        return int(parts[0]), int(parts[1])
+    if len(parts) == 1:
+        return int(parts[0]), 0
+    return (0, 0)
+
+
 class EmbeddingGemma2Provider:
     """Production CPU EmbeddingGemma 2 provider (`google/embeddinggemma-2`, 270M text-only).
 
@@ -92,15 +130,19 @@ class EmbeddingGemma2Provider:
         model_id: str = "google/embeddinggemma-2",
         *,
         truncate_dim: int = 256,
+        max_length: int = 8192,
         device: str = "cpu",
         backend: str = "auto",
         local_files_only: bool = False,
+        calibration: EmbeddingCalibration = EMBEDDINGGEMMA2_CALIBRATION,
     ) -> None:
         if truncate_dim not in VALID_MRL_DIMS:
             raise ValueError(f"truncate_dim must be one of {VALID_MRL_DIMS}, got {truncate_dim}")
         self.model_id = model_id
         self._dim = int(truncate_dim)
+        self.max_length = int(max_length)
         self.device = device
+        self._calibration = calibration
         self._backend_name = ""
         self._st_model: Any = None
         self._hf_tok: Any = None
@@ -114,28 +156,44 @@ class EmbeddingGemma2Provider:
 
         self._torch = torch
         # EmbeddingGemma 2 activations are incompatible with float16; use float32 on CPU / bf16 on CUDA.
-        dtype = torch.bfloat16 if (self.device.startswith("cuda") and torch.cuda.is_bf16_supported()) else torch.float32
+        dtype = (
+            torch.bfloat16
+            if (self.device.startswith("cuda") and torch.cuda.is_bf16_supported())
+            else torch.float32
+        )
         text_only_cfg = {"vision_config": None, "audio_config": None}
 
-        if backend in ("auto", "sentence_transformers"):
-            try:
-                from sentence_transformers import SentenceTransformer
+        # Pure `transformers` is preferred under `backend="auto"` for text-only mode because
+        # `sentence-transformers` eagerly initializes EmbeddingGemma2VideoProcessor (requiring torchvision)
+        # even when vision_config=None.
+        if backend == "sentence_transformers":
+            import sentence_transformers
+            from sentence_transformers import SentenceTransformer
 
-                self._st_model = SentenceTransformer(
-                    self.model_id,
-                    device=self.device,
-                    truncate_dim=self._dim,
-                    local_files_only=local_files_only,
-                    model_kwargs={"dtype": dtype},
-                    config_kwargs=text_only_cfg,
+            st_ver = _parse_version_tuple(getattr(sentence_transformers, "__version__", "0.0"))
+            if st_ver < (6, 1):
+                raise RuntimeError(
+                    f"sentence-transformers>=6.1 required for EmbeddingGemma 2, got {st_ver}"
                 )
-                self._backend_name = "sentence_transformers"
-                return
-            except ImportError:
-                if backend == "sentence_transformers":
-                    raise
+            last_err: Exception | None = None
+            for dtype_key in ("torch_dtype", "dtype"):
+                try:
+                    self._st_model = SentenceTransformer(
+                        self.model_id,
+                        device=self.device,
+                        truncate_dim=self._dim,
+                        local_files_only=local_files_only,
+                        model_kwargs={dtype_key: dtype},
+                        config_kwargs=text_only_cfg,
+                    )
+                    self._backend_name = "sentence_transformers"
+                    return
+                except TypeError as exc:
+                    last_err = exc
+            if last_err is not None:
+                raise last_err
 
-        # Pure `transformers` fallback (AutoTokenizer + AutoModel + mean pooling + MRL normalize)
+        # Pure `transformers` path (AutoTokenizer + AutoModel + mean pooling + MRL normalize)
         from transformers import AutoConfig, AutoModel, AutoTokenizer
 
         cfg = AutoConfig.from_pretrained(self.model_id, local_files_only=local_files_only)
@@ -146,18 +204,34 @@ class EmbeddingGemma2Provider:
         self._hf_tok = AutoTokenizer.from_pretrained(
             self.model_id, local_files_only=local_files_only
         )
-        self._hf_model = AutoModel.from_pretrained(
-            self.model_id,
-            config=cfg,
-            dtype=dtype,
-            local_files_only=local_files_only,
-        ).to(self.device)
+        try:
+            self._hf_model = AutoModel.from_pretrained(
+                self.model_id,
+                config=cfg,
+                dtype=dtype,
+                local_files_only=local_files_only,
+            ).to(self.device)
+        except TypeError:
+            self._hf_model = AutoModel.from_pretrained(
+                self.model_id,
+                config=cfg,
+                torch_dtype=dtype,
+                local_files_only=local_files_only,
+            ).to(self.device)
         self._hf_model.eval()
         self._backend_name = "transformers"
 
     @property
+    def model_name(self) -> str:
+        return self.model_id
+
+    @property
     def dim(self) -> int:
         return self._dim
+
+    @property
+    def calibration(self) -> EmbeddingCalibration:
+        return self._calibration
 
     @property
     def backend_name(self) -> str:
@@ -180,7 +254,7 @@ class EmbeddingGemma2Provider:
                 list(formatted_texts),
                 padding=True,
                 truncation=True,
-                max_length=2048,
+                max_length=self.max_length,
                 return_tensors="pt",
             ).to(self.device)
             out = self._hf_model(**batch)
@@ -207,21 +281,34 @@ _WS_PUNCT_RE = re.compile(r"[\s、。,.!?！？「」『』()（）\[\]:：/\\]+
 class HashNGramEmbeddingProvider:
     """Deterministic zero-dependency Japanese/English n-gram hash embedder for unit tests."""
 
-    def __init__(self, dim: int = 256) -> None:
+    def __init__(
+        self,
+        dim: int = 256,
+        *,
+        calibration: EmbeddingCalibration = HASH_NGRAM_CALIBRATION,
+    ) -> None:
         if dim <= 0:
             raise ValueError("dim must be positive")
         self._dim = int(dim)
+        self._calibration = calibration
+
+    @property
+    def model_name(self) -> str:
+        return "hash-ngram"
 
     @property
     def dim(self) -> int:
         return self._dim
+
+    @property
+    def calibration(self) -> EmbeddingCalibration:
+        return self._calibration
 
     def _embed(self, text: str) -> list[float]:
         cleaned = _WS_PUNCT_RE.sub(" ", text.lower()).strip()
         vec = [0.0] * self._dim
         if not cleaned:
             return vec
-        # Word-level + character 2-gram and 3-gram signed hashing
         features: list[str] = []
         for tok in cleaned.split(" "):
             if not tok:

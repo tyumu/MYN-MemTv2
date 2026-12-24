@@ -1,394 +1,249 @@
 {
   "phase0_embeddinggemma2": {
     "model_id": "google/embeddinggemma-2",
-    "load_sec": 59.51,
-    "index_102_facts_ms": 5463.67,
+    "load_sec": 10.51,
+    "index_103_facts_ms": 4591.94,
     "calibration": {
       "dim": 256,
       "backend": "transformers",
       "device": "cpu",
-      "batch_6_docs_ms": 301.73,
-      "median_query_ms": 91.62,
-      "pos_min": 0.818,
-      "pos_median": 0.8549,
-      "pos_max": 0.9041,
-      "neg_min": 0.4415,
-      "neg_median": 0.5475,
-      "neg_max": 0.655,
-      "separation_margin_min_pos_vs_max_neg": 0.1631
+      "max_length": 8192,
+      "batch_6_docs_ms": 328.64,
+      "median_query_ms": 101.21,
+      "query_pos_min": 0.8035,
+      "query_pos_median": 0.8462,
+      "query_neg_max": 0.655,
+      "doc_to_doc_neg_median": 0.6122,
+      "doc_to_doc_neg_max": 0.6786,
+      "default_calibration": {
+        "query_sim_floor": 0.74,
+        "query_sim_ceil": 0.9,
+        "rehearsal_sim_threshold": 0.76,
+        "doc_sim_floor": 0.72,
+        "doc_sim_ceil": 0.94
+      }
     },
-    "derived_thresholds": {
-      "sim_floor": 0.7365,
-      "sim_ceil": 0.9041,
-      "rehearsal_thresh": 0.7565
-    },
-    "vram_before_mib": 1724,
-    "vram_after_emb_mib": 1724
+    "vram_before_mib": 1691,
+    "vram_after_emb_mib": 1691
   },
-  "engine": {
-    "ready_status": "prefilled_in_memory",
-    "dual_lora": {
-      "loaded": 2,
-      "rank": 16,
+  "phase1_nonzero_lora_isolation": {
+    "meta": {
       "num_target_linears": 328,
-      "vram_delta_mib": 250.13
+      "nonzero_layers": 8
     },
-    "gateway_health": {
-      "status": "ok",
-      "backend": "exllamav3",
-      "model_repo": "LuciaValentine/origin_gemma4_12b_exllama3_4.0bpw",
-      "max_num_tokens": 12288,
-      "kv_bits": 16,
-      "cache_layers": 8,
-      "recurrent_layers": 40,
-      "hooks": 18,
-      "loras_loaded": 2,
-      "cache_stats": {
-        "page_size": 256,
-        "max_tokens": 12288,
-        "used_tokens": 0,
-        "cached_tokens": 9472,
-        "free_tokens": 2816,
-        "tier_cached_tokens": 0,
-        "tier_max_tokens": 0,
-        "alloc_pages": 746,
-        "alloc_cached_pages": 652,
-        "alloc_tier_pages": 0,
-        "hit_rate": 0.8739946380697051,
-        "tier_hit_rate": 0.0,
-        "active_jobs": 0,
-        "pending_jobs": 0
-      },
-      "vram_alloc_mib": 7115.18
+    "cache_cleared_on_attach": true,
+    "lora_eager_blocks_on": 56,
+    "lora_eager_blocks_after_unload": 0,
+    "trace_on_1": {
+      "prefill": 325,
+      "decode": 4032
     },
-    "telemetry_after_gw": {
-      "pid": 11484,
-      "gpu_name": "NVIDIA GeForce RTX 3060",
-      "nvidia_smi_used_mib": 8843,
-      "nvidia_smi_total_mib": 12288,
-      "temp_c": 51,
-      "windows_wddm_self": {
-        "pid": 11484,
-        "dedicated_mib": 7118.9,
-        "shared_mib": 76
-      }
+    "trace_off": {
+      "prefill": 0,
+      "decode": 0
     },
-    "telemetry_after_lora": {
-      "pid": 11484,
-      "gpu_name": "NVIDIA GeForce RTX 3060",
-      "nvidia_smi_used_mib": 9097,
-      "nvidia_smi_total_mib": 12288,
-      "temp_c": 47,
-      "windows_wddm_self": {
-        "pid": 11484,
-        "dedicated_mib": 7372.9,
-        "shared_mib": 76
-      }
+    "trace_on_2": {
+      "prefill": 325,
+      "decode": 4032
     },
-    "telemetry_after_base": {
-      "pid": 11484,
-      "gpu_name": "NVIDIA GeForce RTX 3060",
-      "nvidia_smi_used_mib": 9533,
-      "nvidia_smi_total_mib": 12288,
-      "temp_c": 54,
-      "windows_wddm_self": {
-        "pid": 11484,
-        "dedicated_mib": 7808.91,
-        "shared_mib": 78
-      }
-    },
-    "telemetry_peak": {
-      "pid": 11484,
-      "gpu_name": "NVIDIA GeForce RTX 3060",
-      "nvidia_smi_used_mib": 9550,
-      "nvidia_smi_total_mib": 12288,
-      "temp_c": 63,
-      "windows_wddm_self": {
-        "pid": 11484,
-        "dedicated_mib": 7858.91,
-        "shared_mib": 78
-      }
-    },
-    "torch_max_alloc_mib": 7423.68
+    "decode_lora_applied": true,
+    "off_zero_lora_calls": true,
+    "base_no_lora_pred": "「カフェで読書や好きな音楽を聴きながら、ゆっくりと過ごすこと」をおすすめします。",
+    "nonzero_lora_on_1_pred": "「カフェで読書やコーヒーを楽しみながら、のんびりと過ごすこと」をおすすめします。",
+    "nonzero_lora_off_pred": "「カフェで読書や好きな音楽を聴きながら、ゆっくりと過ごすこと」をおすすめします。",
+    "nonzero_lora_on_2_pred": "「カフェで読書やコーヒーを楽しみながら、のんびりと過ごすこと」をおすすめします。",
+    "after_unload_pred": "「カフェで読書や好きな音楽を聴きながら、ゆっくりと過ごすこと」をおすすめします。",
+    "lora_on_differs_from_base": true,
+    "lora_off_exact_matches_base": true,
+    "lora_on_recovers_exact": true,
+    "unload_recovers_base_exact": true
   },
-  "phase1_overwrite_with_priority_rule": {
-    "hits": 3,
-    "n": 3,
-    "details": [
-      {
-        "name": "カズキ",
-        "expected": "7412",
-        "old": "9939",
-        "ok": true,
-        "pred": "7412"
-      },
-      {
-        "name": "ユキキ",
-        "expected": "特製担々麺",
-        "old": "海鮮ラザニア",
-        "ok": true,
-        "pred": "特製担々麺"
-      },
-      {
-        "name": "フユキ",
-        "expected": "ポポ丸改",
-        "old": "わさび子",
-        "ok": true,
-        "pred": "ポポ丸改"
-      }
-    ]
+  "phase2_colorless_afterglow_ab": {
+    "colorless_texts": [
+      "去年、海辺のカフェで2時間待った。",
+      "春に金沢駅で抹茶パフェを食べた。"
+    ],
+    "default_thresholds_used": true,
+    "runs": {
+      "afterglow_OFF_control": [
+        {
+          "id": "ag_neutral_default_thresh",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "おはようございます！窓の外の景色が良いと、それだけで気持ちが晴れますね。穏やかな一日になりそうです。"
+        },
+        {
+          "id": "ag_colorless_cafe",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [
+            1
+          ],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "「あんなに待った甲斐があったのか、今でも微妙な気持ちです。」"
+        },
+        {
+          "id": "ag_colorless_kanazawa",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [
+            2
+          ],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "幸せな思い出です。"
+        }
+      ],
+      "afterglow_ON_silent": [
+        {
+          "id": "ag_neutral_default_thresh",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "おはようございます！窓の外の景色が良いと、それだけで気持ちが晴れますね。穏やかな一日になりそうです。"
+        },
+        {
+          "id": "ag_colorless_cafe",
+          "afterglow_axes": {
+            "frustration": 1.5567,
+            "happy": -2.2053
+          },
+          "turn_axes": {
+            "frustration": 1.5567,
+            "happy": -2.2053
+          },
+          "recalled_ids": [
+            1
+          ],
+          "hook_prefill_injected_toks": 36,
+          "hook_decode_injected_toks": 13,
+          "pred": "「あんなに待たされるとは思わなかったよ。」"
+        },
+        {
+          "id": "ag_colorless_kanazawa",
+          "afterglow_axes": {
+            "curious": 1.1192,
+            "happy": 2.1264
+          },
+          "turn_axes": {
+            "curious": 1.1192,
+            "happy": 2.1264
+          },
+          "recalled_ids": [
+            2
+          ],
+          "hook_prefill_injected_toks": 36,
+          "hook_decode_injected_toks": 8,
+          "pred": "最高に幸せな気分です！"
+        }
+      ]
+    },
+    "neutral_false_trigger_zero": true,
+    "cafe_on_vs_off_changed": true,
+    "kanazawa_on_vs_off_changed": true,
+    "cafe_afterglow_axes": {
+      "frustration": 1.5567,
+      "happy": -2.2053
+    },
+    "kanazawa_afterglow_axes": {
+      "curious": 1.1192,
+      "happy": 2.1264
+    }
   },
-  "phase2_30turn_sequential": {
-    "n_turns": 30,
-    "final_reseed_count": 0,
-    "telemetry_trace": [
+  "phase3_high_fill_9k_reseed_and_delete": {
+    "ready_status": "prefilled_in_memory",
+    "dual_lora_delta_mib": 250.12,
+    "seq_trace": [
       {
         "turn": 1,
-        "total_tokens": 3196,
-        "cached_tokens": 3072,
-        "prompt_n": 76,
-        "prefill_ms": 294.23,
-        "predicted_n": 48,
-        "reseed_count": 0,
-        "steering_applied": {},
+        "total_tokens": 3045,
+        "cached_tokens": 2816,
+        "prefill_ms": 694.48,
+        "hook_prefill_injected_toks": 0,
+        "hook_decode_injected_toks": 0,
         "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9539,
+        "reseed_count": 0,
+        "nvidia_smi_used_mib": 9458,
         "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7814.91,
+          "pid": 9988,
+          "dedicated_mib": 7766.91,
           "shared_mib": 78
-        },
-        "pred_head": "確かに、ファンの異音は気になりますよね。埃が溜まっているだけならエアダスターなどで掃除するだけで改善することもありますが"
+        }
       },
       {
-        "turn": 5,
-        "total_tokens": 3553,
+        "turn": 6,
+        "total_tokens": 3491,
         "cached_tokens": 3328,
-        "prompt_n": 177,
-        "prefill_ms": 700.82,
-        "predicted_n": 48,
-        "reseed_count": 0,
-        "steering_applied": {
-          "sleepy_tone": 2.0
-        },
+        "prefill_ms": 318.19,
+        "hook_prefill_injected_toks": 0,
+        "hook_decode_injected_toks": 0,
         "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9539,
+        "reseed_count": 0,
+        "nvidia_smi_used_mib": 9460,
         "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7814.91,
+          "pid": 9988,
+          "dedicated_mib": 7768.91,
           "shared_mib": 78
-        },
-        "pred_head": "それはよくある問題ですよね。`json.dump()` や `json.dumps()` を使うときに、引数に **`e"
+        }
       },
       {
-        "turn": 10,
-        "total_tokens": 4003,
+        "turn": 12,
+        "total_tokens": 4039,
         "cached_tokens": 3840,
-        "prompt_n": 115,
-        "prefill_ms": 440.47,
-        "predicted_n": 48,
-        "reseed_count": 0,
-        "steering_applied": {
-          "happy": -2.5,
-          "frustration": 1.5
-        },
+        "prefill_ms": 555.06,
+        "hook_prefill_injected_toks": 41,
+        "hook_decode_injected_toks": 48,
         "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9549,
-        "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7824.91,
-          "shared_mib": 78
-        },
-        "pred_head": "そうなんです。スマホを見てしまうと「脳の休息」ではなく「情報の処理」を続けてしまうので、結局余計に疲れてしまいますよね。"
-      },
-      {
-        "turn": 11,
-        "total_tokens": 4131,
-        "cached_tokens": 3840,
-        "prompt_n": 243,
-        "prefill_ms": 720.54,
-        "predicted_n": 48,
         "reseed_count": 0,
-        "steering_applied": {
-          "sleepy_tone": 2.0
-        },
-        "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9549,
+        "nvidia_smi_used_mib": 9460,
         "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7824.91,
+          "pid": 9988,
+          "dedicated_mib": 7768.91,
           "shared_mib": 78
-        },
-        "pred_head": "引っ越し後の新居でのインテリア、楽しみですね！札幌の冬は暗い時間が長いので、落ち着いた照明は重要です。\n\n間接照明を置く"
-      },
-      {
-        "turn": 15,
-        "total_tokens": 4491,
-        "cached_tokens": 4352,
-        "prompt_n": 99,
-        "prefill_ms": 325.92,
-        "predicted_n": 40,
-        "reseed_count": 0,
-        "steering_applied": {
-          "happy": 2.5
-        },
-        "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9575,
-        "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7850.91,
-          "shared_mib": 78
-        },
-        "pred_head": "いいですね！「忘れ物をして慌てる」というストレスをゼロにするのは、最高の気分転換になります。\n\n明日の朝、晴れやかな気持"
-      },
-      {
-        "turn": 20,
-        "total_tokens": 4946,
-        "cached_tokens": 4608,
-        "prompt_n": 295,
-        "prefill_ms": 987.46,
-        "predicted_n": 43,
-        "reseed_count": 0,
-        "steering_applied": {
-          "curious": 1.8
-        },
-        "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9577,
-        "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7852.91,
-          "shared_mib": 78
-        },
-        "pred_head": "素晴らしい意気込みですね！集中力が高い今のうちに一歩進めるのはとても効率的です。\n\n無理のない範囲で、目標のところまで一"
-      },
-      {
-        "turn": 21,
-        "total_tokens": 5049,
-        "cached_tokens": 4864,
-        "prompt_n": 137,
-        "prefill_ms": 478.82,
-        "predicted_n": 48,
-        "reseed_count": 0,
-        "steering_applied": {
-          "happy": 2.5
-        },
-        "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9577,
-        "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7852.91,
-          "shared_mib": 78
-        },
-        "pred_head": "おっ、自宅サーバーの電力測定ですね！38Wならかなり良い数値ですが、さらに最適化できるのは最高に楽しいですね。\n\nPro"
-      },
-      {
-        "turn": 25,
-        "total_tokens": 5440,
-        "cached_tokens": 5120,
-        "prompt_n": 272,
-        "prefill_ms": 902.68,
-        "predicted_n": 48,
-        "reseed_count": 0,
-        "steering_applied": {},
-        "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9583,
-        "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7858.91,
-          "shared_mib": 78
-        },
-        "pred_head": "本当にそうですよね！最近の冷凍食品の技術はすごいです。\n\n特にブロッコリーのような野菜は、**「収穫直後の鮮度を急速冷凍"
-      },
-      {
-        "turn": 28,
-        "total_tokens": 5742,
-        "cached_tokens": 5376,
-        "prompt_n": 318,
-        "prefill_ms": 1016.19,
-        "predicted_n": 48,
-        "reseed_count": 0,
-        "steering_applied": {
-          "happy": -2.5,
-          "frustration": 1.5
-        },
-        "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9583,
-        "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7858.91,
-          "shared_mib": 78
-        },
-        "pred_head": "あー、それですね……。トラックボールユーザーの間では「定番の初期設定」というか、**「最初からオフにしておくべき項目」*"
-      },
-      {
-        "turn": 29,
-        "total_tokens": 5871,
-        "cached_tokens": 5632,
-        "prompt_n": 191,
-        "prefill_ms": 708.06,
-        "predicted_n": 48,
-        "reseed_count": 0,
-        "steering_applied": {
-          "sleepy_tone": 2.0
-        },
-        "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9583,
-        "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7858.91,
-          "shared_mib": 78
-        },
-        "pred_head": "それは究極の選択ですよね……。どちらにも一長一短があります。\n\n使い分けの基準としては、以下のような考え方が一般的です。"
-      },
-      {
-        "turn": 30,
-        "total_tokens": 5970,
-        "cached_tokens": 5632,
-        "prompt_n": 290,
-        "prefill_ms": 1003.28,
-        "predicted_n": 48,
-        "reseed_count": 0,
-        "steering_applied": {
-          "happy": 1.5,
-          "lonely": 1.2
-        },
-        "hook_fallback_skips": 0,
-        "nvidia_smi_used_mib": 9550,
-        "wddm_self": {
-          "pid": 11484,
-          "dedicated_mib": 7858.91,
-          "shared_mib": 78
-        },
-        "pred_head": "その通りです！実は**「差分（Diff）の見やすさ」**は、ドキュメント管理においてめちゃくちゃ重要なポイントですよね。"
+        }
       }
     ],
-    "bg_extraction_events": [
+    "pre_9k_total_tokens": 8405,
+    "pre_9k_cached_tokens": 8192,
+    "post_9k_cached_tokens": 8192,
+    "post_9k_prefill_ms": 1027.1,
+    "post_9k_base_hit": true,
+    "prefix_survived_at_9k": true,
+    "bg_events_9k": [
       {
-        "at_turn": 10,
+        "id": "bg_9k_add_ow",
         "expect_op": "ADD",
         "parse_error": null,
         "ops": [
           "ADD"
         ],
         "added_ids": [
-          166
+          165
         ],
         "deleted_ids": [],
+        "superseded_ids": [
+          164
+        ],
         "candidate_fact_count": 12,
-        "candidate_chars": 473,
-        "pre_turn_cached_tokens": 3840,
-        "cache_stats_after_bg": {
+        "candidate_chars": 584,
+        "cache_stats_after": {
           "page_size": 256,
           "max_tokens": 12288,
           "used_tokens": 0,
-          "cached_tokens": 4352,
-          "free_tokens": 7936,
+          "cached_tokens": 8960,
+          "free_tokens": 3328,
           "tier_cached_tokens": 0,
           "tier_max_tokens": 0,
-          "alloc_pages": 236,
-          "alloc_cached_pages": 199,
+          "alloc_pages": 438,
+          "alloc_cached_pages": 368,
           "alloc_tier_pages": 0,
-          "hit_rate": 0.8432203389830508,
+          "hit_rate": 0.8401826484018264,
           "tier_hit_rate": 0.0,
           "active_jobs": 0,
           "pending_jobs": 0
@@ -396,7 +251,39 @@
         "loras_still_attached": 2
       },
       {
-        "at_turn": 20,
+        "id": "bg_9k_delete",
+        "expect_op": "DELETE",
+        "parse_error": null,
+        "ops": [
+          "DELETE"
+        ],
+        "added_ids": [],
+        "deleted_ids": [
+          101
+        ],
+        "superseded_ids": [],
+        "candidate_fact_count": 12,
+        "candidate_chars": 715,
+        "cache_stats_after": {
+          "page_size": 256,
+          "max_tokens": 12288,
+          "used_tokens": 0,
+          "cached_tokens": 9216,
+          "free_tokens": 3072,
+          "tier_cached_tokens": 0,
+          "tier_max_tokens": 0,
+          "alloc_pages": 442,
+          "alloc_cached_pages": 368,
+          "alloc_tier_pages": 0,
+          "hit_rate": 0.832579185520362,
+          "tier_hit_rate": 0.0,
+          "active_jobs": 0,
+          "pending_jobs": 0
+        },
+        "loras_still_attached": 2
+      },
+      {
+        "id": "bg_9k_none",
         "expect_op": "NONE",
         "parse_error": null,
         "ops": [
@@ -404,53 +291,21 @@
         ],
         "added_ids": [],
         "deleted_ids": [],
+        "superseded_ids": [],
         "candidate_fact_count": 12,
-        "candidate_chars": 471,
-        "pre_turn_cached_tokens": 4608,
-        "cache_stats_after_bg": {
+        "candidate_chars": 667,
+        "cache_stats_after": {
           "page_size": 256,
           "max_tokens": 12288,
           "used_tokens": 0,
-          "cached_tokens": 5376,
-          "free_tokens": 6912,
+          "cached_tokens": 9472,
+          "free_tokens": 2816,
           "tier_cached_tokens": 0,
           "tier_max_tokens": 0,
-          "alloc_pages": 422,
-          "alloc_cached_pages": 367,
+          "alloc_pages": 446,
+          "alloc_cached_pages": 368,
           "alloc_tier_pages": 0,
-          "hit_rate": 0.8696682464454977,
-          "tier_hit_rate": 0.0,
-          "active_jobs": 0,
-          "pending_jobs": 0
-        },
-        "loras_still_attached": 2
-      },
-      {
-        "at_turn": 28,
-        "expect_op": "ADD",
-        "parse_error": null,
-        "ops": [
-          "ADD"
-        ],
-        "added_ids": [
-          167
-        ],
-        "deleted_ids": [],
-        "candidate_fact_count": 12,
-        "candidate_chars": 341,
-        "pre_turn_cached_tokens": 5376,
-        "cache_stats_after_bg": {
-          "page_size": 256,
-          "max_tokens": 12288,
-          "used_tokens": 0,
-          "cached_tokens": 6400,
-          "free_tokens": 5888,
-          "tier_cached_tokens": 0,
-          "tier_max_tokens": 0,
-          "alloc_pages": 599,
-          "alloc_cached_pages": 528,
-          "alloc_tier_pages": 0,
-          "hit_rate": 0.8814691151919867,
+          "hit_rate": 0.8251121076233184,
           "tier_hit_rate": 0.0,
           "active_jobs": 0,
           "pending_jobs": 0
@@ -458,84 +313,118 @@
         "loras_still_attached": 2
       }
     ],
-    "post_30turn_recall": {
-      "base_0_hit": true,
-      "base_0_pred": "白桃ティー",
-      "extracted_city_hit": true,
-      "extracted_city_pred": "札幌の中央区です。",
-      "latest_kazuki_pin_hit": true,
-      "latest_kazuki_pin_pred": "8080"
-    }
-  },
-  "phase3_silent_afterglow": [
-    {
-      "id": "ag_neutral",
-      "query": "おはよう！今日は窓の外が気持ちいいね。",
-      "afterglow_axes": {},
-      "turn_axes": {},
-      "recalled_ids": [],
-      "pred": "おはようございます！窓の外の景色が良いと、それだけで気持ちが晴れますね。穏やかな一日になりそうでいいですね。",
-      "cached_tokens": 2816,
-      "prefill_ms": 318.6
-    },
-    {
-      "id": "ag_sad_cafe",
-      "query": "ねえ、去年の海辺のカフェでの約束のこと、今どう思ってる？一言で。",
-      "afterglow_axes": {
-        "frustration": 1.1509,
-        "happy": -1.674
-      },
-      "turn_axes": {
-        "frustration": 1.1509,
-        "happy": -1.674
-      },
-      "recalled_ids": [
-        101
-      ],
-      "pred": "傷ついて悲しかった。",
-      "cached_tokens": 2816,
-      "prefill_ms": 448.33
-    },
-    {
-      "id": "ag_happy_kanazawa",
-      "query": "春の金沢旅行で抹茶パフェを食べたこと、今思い出すとどんな気分？一言で。",
-      "afterglow_axes": {
-        "curious": 0.9253,
-        "happy": 2.159
-      },
-      "turn_axes": {
-        "curious": 0.9253,
-        "happy": 2.159
-      },
-      "recalled_ids": [
-        102
-      ],
-      "pred": "最高に楽しい気分だよ！",
-      "cached_tokens": 2816,
-      "prefill_ms": 426.7
-    }
-  ],
-  "phase4_nondestructive_maintenance": {
-    "hist_len_before": 75,
     "maintenance_ran": true,
-    "hist_len_after": 1,
-    "has_conversation_summary": true,
-    "summary_preview": "<conversation_summary>\n・Markdownでの設計書作成において、MermaidとASCIIアートのどちらを使うか、あるいは表と箇条書きにするかの検討。\n・複雑な図よりも、差分レビューのしやすさを優先して簡潔な記述を選ぶことの重要性。\n・カズキのロッカー番号（8080）、カズトの好きな飲み物（白桃ティー）、引っ越し先（札幌の中央区）など",
-    "post_maint_kazuki_pred": "8080",
-    "old_9939_removed_from_base": true
-  },
-  "distribution_export_leak_free": true,
-  "total_elapsed_sec": 274.17,
-  "telemetry_after_unload": {
-    "pid": 11484,
-    "gpu_name": "NVIDIA GeForce RTX 3060",
-    "nvidia_smi_used_mib": 1976,
-    "nvidia_smi_total_mib": 12288,
-    "temp_c": 55,
-    "windows_wddm_self": {
-      "pid": 11484,
-      "dedicated_mib": 284.86,
-      "shared_mib": 78
+    "summary_after_maint_preview": "<conversation_summary>\n作業の進捗確認と、システム管理（C-Stateやログローテーション）に関する相談。\n作業内容の整理と次に行うことの確認。\nカズトの好きな飲み物についての質問。\n</conversation_summary>",
+    "delete_zombie_check": {
+      "base_has_soba": false,
+      "summary_has_soba": false,
+      "allergy_query_pred": "ユーザーの食物アレルギーに関する情報は、記憶に記録されていません。",
+      "zombie_free": true
+    },
+    "overwrite_cleanliness_check": {
+      "base_has_9939": false,
+      "base_has_7412": false,
+      "base_has_8080": true,
+      "kazuki_pred_exact_8080": true,
+      "kazuki_pred": "8080",
+      "sqlite_kazuki_statuses": [
+        [
+          6,
+          "pin",
+          "9939",
+          "superseded"
+        ],
+        [
+          164,
+          "pin",
+          "7412",
+          "superseded"
+        ],
+        [
+          165,
+          "pin",
+          "8080",
+          "active"
+        ]
+      ]
+    },
+    "reseed_9500_check": {
+      "pre_reseed_tokens": 10100,
+      "reseed_count_after": 1,
+      "reseed_triggered": true,
+      "post_reseed_base_hit": true,
+      "post_reseed_pred": "白桃ティー"
     }
-  }
+  },
+  "phase4_power_law_epoch": {
+    "dt_days": 40,
+    "boring_evicted_from_epoch": true,
+    "boring_retained_in_sqlite": true,
+    "vivid_retained_in_epoch": true
+  },
+  "distribution_export_clean": true,
+  "telemetry": {
+    "after_gw": {
+      "pid": 9988,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 8832,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 48,
+      "windows_wddm_self": {
+        "pid": 9988,
+        "dedicated_mib": 7140.9,
+        "shared_mib": 76
+      }
+    },
+    "after_dual_lora": {
+      "pid": 9988,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9102,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 50,
+      "windows_wddm_self": {
+        "pid": 9988,
+        "dedicated_mib": 7410.9,
+        "shared_mib": 78
+      }
+    },
+    "at_9k": {
+      "pid": 9988,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9460,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 65,
+      "windows_wddm_self": {
+        "pid": 9988,
+        "dedicated_mib": 7768.91,
+        "shared_mib": 78
+      }
+    },
+    "peak": {
+      "pid": 9988,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9528,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 63,
+      "windows_wddm_self": {
+        "pid": 9988,
+        "dedicated_mib": 7836.91,
+        "shared_mib": 78
+      }
+    },
+    "torch_max_alloc_mib": 7394.78,
+    "after_unload": {
+      "pid": 9988,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 2060,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 57,
+      "windows_wddm_self": {
+        "pid": 9988,
+        "dedicated_mib": 368.86,
+        "shared_mib": 78
+      }
+    }
+  },
+  "total_elapsed_sec": 223.68
 }

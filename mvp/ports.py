@@ -145,12 +145,29 @@ class SlotManifest:
         return len(self.mismatch_fields(expected)) == 0
 
 
+@dataclass(frozen=True)
+class EmbeddingCalibration:
+    """Provider-specific cosine similarity calibration profile (Carbon Audit C-2)."""
+
+    query_sim_floor: float
+    query_sim_ceil: float
+    rehearsal_sim_threshold: float
+    doc_sim_floor: float
+    doc_sim_ceil: float
+
+
 @runtime_checkable
 class EmbeddingProvider(Protocol):
     """Abstract semantic embedding port (production: EmbeddingGemma 2 on CPU)."""
 
     @property
+    def model_name(self) -> str: ...
+
+    @property
     def dim(self) -> int: ...
+
+    @property
+    def calibration(self) -> EmbeddingCalibration: ...
 
     def encode_query(self, text: str) -> list[float]: ...
 
@@ -186,6 +203,8 @@ class MemoryRepository(Protocol):
 
     def delete_fact(self, fact_id: int) -> bool: ...
 
+    def supersede_fact(self, fact_id: int) -> bool: ...
+
     def list_facts(
         self, *, layer: str | None = None, active_only: bool = True
     ) -> list[MemoryRecord]: ...
@@ -199,6 +218,8 @@ class MemoryRepository(Protocol):
     ) -> list[MemoryRecord]: ...
 
     def update_fact_embedding(self, fact_id: int, embedding: Sequence[float]) -> bool: ...
+
+    def ensure_embedding_metadata(self, model_name: str, dim: int) -> tuple[bool, str]: ...
 
     def search_similar_facts(
         self,
@@ -214,6 +235,7 @@ class MemoryRepository(Protocol):
         fact_id: int,
         *,
         similarity: float,
+        similarity_weight: float = 1.0,
         now: float | None = None,
         current_affect: Mapping[str, float] | None = None,
         current_arousal: float = 0.0,

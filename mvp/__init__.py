@@ -15,6 +15,7 @@ from mvp.affect_engine import (
     filter_affective_axes,
     reconsolidate_affect,
     synthesize_afterglow,
+    update_ema_axes,
 )
 from mvp.embedding_provider import (
     EmbeddingGemma2Provider,
@@ -23,7 +24,12 @@ from mvp.embedding_provider import (
     pack_embedding,
     unpack_embedding,
 )
-from mvp.exl3_gateway import ExLlamaV3Gateway, GatewaySteeringState, apply_mode_c_steering
+from mvp.exl3_gateway import (
+    ExLlamaV3Gateway,
+    GatewaySteeringState,
+    apply_mode_c_steering,
+    sanitize_gemma4_control_tokens,
+)
 from mvp.extractor import (
     EXTRACTOR_SYSTEM_PROMPT,
     ExtractionOp,
@@ -33,10 +39,11 @@ from mvp.extractor import (
     parse_extraction_ops,
 )
 from mvp.llama_client import LlamaServerClient
-from mvp.memory_store import MemoryStore
+from mvp.memory_store import ALLOWED_INSTINCT_KEYS, MemoryStore
 from mvp.orchestrator import JobPriority, SessionOrchestrator, SingleSlotScheduler
 from mvp.ports import (
     ChatResult,
+    EmbeddingCalibration,
     EmbeddingProvider,
     InstinctState,
     InternalLogRecord,
@@ -56,11 +63,13 @@ from mvp.slot_manager import SlotManifestManager
 
 __all__ = [
     "AFFECTIVE_AXES",
+    "ALLOWED_INSTINCT_KEYS",
     "AXIS_SAFETY_BOUNDS",
     "EXTRACTOR_SYSTEM_PROMPT",
     "PHYSIOLOGICAL_AXES",
     "SCOPED_SYS_RULES",
     "ChatResult",
+    "EmbeddingCalibration",
     "EmbeddingGemma2Provider",
     "EmbeddingProvider",
     "ExLlamaV3Gateway",
@@ -100,6 +109,8 @@ __all__ = [
     "pack_embedding",
     "parse_extraction_ops",
     "reconsolidate_affect",
+    "sanitize_gemma4_control_tokens",
     "synthesize_afterglow",
     "unpack_embedding",
+    "update_ema_axes",
 ]

@@ -1,18 +1,13 @@
 """Production ExLlamaV3 `LLMGateway` implementation (EXL3 4.0bpw + Mode C Steering + LoRA toggle).
 
-Addresses all Carbon Audit findings (C-2, W-1, W-2, W-4, S-2, S-3):
+Addresses all Carbon Audit findings (C-1, C-2, W-1, W-2, W-3, W-4, W-7, S-2, S-3):
   - Native Gemma 4 hybrid cache (Global 8L Paged KV FP16 + SWA 40L Recurrent State).
-  - Mode C (`suffix_and_decode`): steers ONLY tokens at `pos >= steer_token_start` (computed
-    from `steer_from_message_idx`, i.e. latest `user_text` onward) + Decode, keeping
-    `<memory_state>`, `<memory_update>`, and prior history neutral in Paged Prefix Cache.
-  - Strict 1-token Prefill guard & position-fallback counter (no silent skip bugs).
-  - Pre-loaded GPU steering tensor cache (zero per-request NumPy->CUDA copies).
-  - Per-axis safety clamping (`clamp_steering_axes`), `stop_on_loop=(24, 6)`, and official
-    Gemma 4 `<|tool_response>` stop token.
-  - Zero-reload `enable_lora=False` context manager: temporarily detaches `lora_a_tensors` /
-    `lora_b_tensors` on all Linear modules during background `MemoryExtractor` / summary calls
-    so persona LoRAs never bias neutral JSON extraction.
-  - Non-destructive output cleaner preserving indentation/code blocks.
+  - Mode C (`suffix_and_decode`): steers ONLY tokens at `pos >= steer_token_start` + Decode.
+  - Cache invalidation on `attach_lora()` / `unload_lora()` to prevent cross-weight KV corruption.
+  - Zero-reload `enable_lora=False` context manager for neutral extraction/summary calls.
+  - Gemma 4 control-token sanitization for non-system inputs (prompt-injection defense, W-7).
+  - Whitelist-only thought/control-tag cleaner preserving body text & code indentation (W-7, S-3).
+  - Disables `stop_on_loop` on deterministic neutral JSON extraction/summary (`steering_axes=None, temp=0`).
 """
 
 from __future__ import annotations
@@ -33,9 +28,42 @@ from mvp.ports import ChatResult
 
 logger = logging.getLogger(__name__)
 
-_CHANNEL_TAG_RE = re.compile(r"<\|?turn\|?>")
-_SPECIAL_CLOSE_RE = re.compile(r"<[^<>|\n]{0,24}\|>")
-_SPECIAL_OPEN_RE = re.compile(r"<\|[^<>|\n]{0,24}>")
+# Known Gemma 4 control tokens (whitelist only — never strips arbitrary `<...>` user prose)
+_GEMMA4_CONTROL_TOKENS = (
+    "<|turn>",
+    "<turn|>",
+    "<|channel>",
+    "<channel|>",
+    "<|think|>",
+    "<|tool>",
+    "<tool|>",
+    "<|tool_call>",
+    "<tool_call|>",
+    "<|tool_response>",
+    "<tool_response|>",
+    "<eos>",
+    "<bos>",
+    "<image|>",
+    "<audio|>",
+    "<video|>",
+)
+_GEMMA4_CONTROL_RE = re.compile(
+    "|".join(re.escape(tok) for tok in _GEMMA4_CONTROL_TOKENS)
+)
+# Strips leading thought block OR explicit `<|channel>thought...<channel|>` ghost blocks
+_LEADING_THOUGHT_RE = re.compile(
+    r"\A\s*(?:<\|channel>)?thought\b.*?<channel\|>", re.DOTALL
+)
+_INLINE_GHOST_THOUGHT_RE = re.compile(
+    r"<\|channel>thought\b.*?<channel\|>", re.DOTALL
+)
+
+
+def sanitize_gemma4_control_tokens(text: str) -> str:
+    """Neutralize raw Gemma 4 turn/channel/tool control tokens in non-system text (W-7)."""
+    if "<" not in text:
+        return text
+    return _GEMMA4_CONTROL_RE.sub(lambda m: "<\u200b" + m.group(0)[1:], text)
 
 
 def build_gemma4_messages_prompt(
@@ -48,14 +76,16 @@ def build_gemma4_messages_prompt(
     parts: list[str] = []
     for m in messages:
         role = m.get("role", "user")
-        content = (m.get("content") or "").strip()
+        raw_content = (m.get("content") or "").strip()
         if role == "system":
             think_hdr = "<|think|>\n" if enable_thinking else ""
-            parts.append(f"<|turn>system\n{think_hdr}{content}<turn|>\n")
-        elif role == "assistant":
-            parts.append(f"<|turn>model\n<|channel>thought\n<channel|>{content}<turn|>\n")
+            parts.append(f"<|turn>system\n{think_hdr}{raw_content}<turn|>\n")
         else:
-            parts.append(f"<|turn>user\n{content}<turn|>\n")
+            safe_content = sanitize_gemma4_control_tokens(raw_content)
+            if role == "assistant":
+                parts.append(f"<|turn>model\n<|channel>thought\n<channel|>{safe_content}<turn|>\n")
+            else:
+                parts.append(f"<|turn>user\n{safe_content}<turn|>\n")
     if add_generation_prompt:
         if enable_thinking:
             parts.append("<|turn>model\n<|channel>thought\n")
@@ -65,14 +95,15 @@ def build_gemma4_messages_prompt(
 
 
 def clean_gemma4_text(raw: str) -> str:
-    """Strip Gemma 4 channel / control tags WITHOUT collapsing indentation or newlines."""
+    """Strip ONLY thought channel blocks and known Gemma 4 control tokens (Carbon Audit W-7).
+
+    Never truncates body text containing literal `<channel|>` mentions and preserves
+    all code indentation and newlines.
+    """
     t = str(raw)
-    idx = t.rfind("<channel|>")
-    if idx >= 0:
-        t = t[idx + len("<channel|>") :]
-    t = _CHANNEL_TAG_RE.sub("", t)
-    t = _SPECIAL_CLOSE_RE.sub("", t)
-    t = _SPECIAL_OPEN_RE.sub("", t)
+    t = _LEADING_THOUGHT_RE.sub("", t, count=1)
+    t = _INLINE_GHOST_THOUGHT_RE.sub("", t)
+    t = _GEMMA4_CONTROL_RE.sub("", t)
     return t.strip()
 
 
@@ -104,11 +135,7 @@ class GatewaySteeringState:
 def _resolve_positions_list_or_tensor(
     params: Mapping[str, Any], seq_len: int, t: Any
 ) -> tuple[Any, bool]:
-    """Resolve per-token positions for a Prefill chunk.
-
-    Returns `(positions, is_torch_tensor)`. Supports both `torch.Tensor` (GPU runtime)
-    and plain Python `list[int]` / `tuple[int, ...]` (offline CPU unit tests).
-    """
+    """Resolve per-token positions for a Prefill chunk."""
     pos = params.get("positions")
     if pos is None:
         pos = params.get("position_ids")
@@ -125,7 +152,6 @@ def _resolve_positions_list_or_tensor(
         start = int(cache_seqlens[0])
         return [start + i for i in range(seq_len)], False
 
-    # Torch path (lazy import so CPU unit tests run without torch)
     try:
         import torch
     except ImportError:
@@ -156,14 +182,7 @@ def apply_mode_c_steering(
     *,
     track_layer: int | None = None,
 ) -> Any:
-    """Apply Mode C (`suffix_and_decode`) steering to hidden state `t` (`[B, S, D]`).
-
-    Handles both multi-token Prefill chunks and 1-token Prefill edge cases (Carbon Audit W-4):
-      - If `params.get("prefill")` is True OR `seq_len > 1`, treat as Prefill and strictly
-        require `token_pos >= state.steer_token_start`.
-      - Even when `seq_len == 1` without a `prefill` flag, if `positions` explicitly reports
-        a position strictly below `state.steer_token_start`, skip injection safely.
-    """
+    """Apply Mode C (`suffix_and_decode`) steering to hidden state `t` (`[B, S, D]`)."""
     seq_len = int(t.shape[1]) if len(t.shape) >= 2 else 1
     has_prefill_flag = bool(params.get("prefill"))
     is_prefill = has_prefill_flag or (seq_len > 1)
@@ -200,7 +219,6 @@ def apply_mode_c_steering(
             state.decode_injected_tokens += seq_len
         return t + v
 
-    # Prefill path: inject ONLY tokens at pos >= cutoff
     if cutoff <= 0:
         if should_track:
             state.prefill_injected_tokens += seq_len
@@ -229,7 +247,6 @@ def apply_mode_c_steering(
         mask_f = mask.to(dtype=t.dtype).reshape(1, seq_len, 1)
         return t + v * mask_f
 
-    # Pure-Python tensor double path (for offline CPU unit tests)
     mask_list = [1.0 if int(p) >= cutoff else 0.0 for p in pos_obj]
     n_hit = int(sum(mask_list))
     if n_hit == 0:
@@ -297,7 +314,7 @@ class ExLlamaV3Gateway:
             )
         self.model.load()
 
-        # Pre-load steering vectors directly onto GPU (Carbon Audit S-3: zero per-request copy)
+        # Pre-load steering vectors directly onto GPU (Carbon Audit S-3)
         self.span: list[int] = []
         self.available_axes: list[str] = []
         self._gpu_axes: dict[str, dict[int, Any]] = {}
@@ -308,19 +325,28 @@ class ExLlamaV3Gateway:
             for axis in self.available_axes:
                 mat = np.array(d[axis], dtype=np.float32)
                 self._gpu_axes[axis] = {
-                    layer_idx: torch.tensor(mat[pos_i], dtype=torch.float32, device="cuda").reshape(1, 1, -1)
+                    layer_idx: torch.tensor(mat[pos_i], dtype=torch.float32, device="cuda").reshape(
+                        1, 1, -1
+                    )
                     for pos_i, layer_idx in enumerate(self.span)
                 }
 
         self.steer_state = GatewaySteeringState()
         self._track_layer = self.span[0] if self.span else None
+        self._orig_forwards: list[tuple[Any, Any]] = []
         self.n_hooks = 0
         span_set = set(self.span)
         for m, _inst, idx in self.model.fwd_modules:
             if idx in span_set:
                 orig_fwd = m.forward
+                self._orig_forwards.append((m, orig_fwd))
 
-                def _make_hook(orig: Any, layer_idx: int) -> Any:
+                def _make_hook(
+                    orig: Any,
+                    layer_idx: int,
+                    state: GatewaySteeringState,
+                    track_layer: int | None,
+                ) -> Any:
                     def _fwd(x: Any, params: dict[str, Any]) -> Any:
                         out = orig(x, params)
                         t = out[0] if isinstance(out, tuple) else out
@@ -329,15 +355,15 @@ class ExLlamaV3Gateway:
                                 t,
                                 layer_idx,
                                 params,
-                                self.steer_state,
-                                track_layer=self._track_layer,
+                                state,
+                                track_layer=track_layer,
                             )
                             return ((t2,) + tuple(out[1:])) if isinstance(out, tuple) else t2
                         return out
 
                     return _fwd
 
-                m.forward = _make_hook(orig_fwd, idx)
+                m.forward = _make_hook(orig_fwd, idx, self.steer_state, self._track_layer)
                 self.n_hooks += 1
 
         self.gen = Generator(
@@ -349,7 +375,6 @@ class ExLlamaV3Gateway:
             recurrent_checkpoint_interval_pp=recurrent_checkpoint_interval_pp,
         )
 
-        # Official Gemma 4 stop conditions including `<|tool_response>` (Carbon Audit S-2)
         raw_stops = (
             self.tok.eos_token_id,
             self.tok.single_id("<eos>"),
@@ -358,28 +383,113 @@ class ExLlamaV3Gateway:
         )
         self.stop_ids: list[int] = list(dict.fromkeys(x for x in raw_stops if isinstance(x, int)))
         self._loras: list[Any] = []
+        self._cached_lora_active: bool | None = None
+        # Snapshot ExLlamaV3 C++/CUDA-graph fast-paths so we can bypass them ONLY when LoRA is
+        # active on a block (ExLlamaV3 1.5.4 BC_GatedMLP / bc_attn_step / multi_gu / multi_qkv
+        # bypass Linear.forward and therefore skip Linear.apply_lora during decode & short prefill).
+        self._saved_mlp_fast: list[tuple[Any, Any, list[Any]]] = []
+        self._saved_attn_fast: list[tuple[Any, Any, Any, Any, Any]] = []
+        self._capture_fast_paths()
+        self._lora_eager_blocks: int = 0
+
+    def _capture_fast_paths(self) -> None:
+        from exllamav3.modules.attn import Attention
+        from exllamav3.modules.mlp import GatedMLP
+
+        self._saved_mlp_fast.clear()
+        self._saved_attn_fast.clear()
+        for mod in self.model:
+            if isinstance(mod, GatedMLP):
+                self._saved_mlp_fast.append((mod, mod.bc, list(mod.multi_gu)))
+            elif isinstance(mod, Attention):
+                self._saved_attn_fast.append(
+                    (mod, mod.bc_attn_step, mod.multi_qkv, mod.multi_qg, mod.multi_kv)
+                )
+
+    def _sync_lora_fast_paths_locked(self, loras_active: bool) -> int:
+        """Disable C++ fused/graphed fast-paths on blocks holding active LoRA tensors; restore when OFF."""
+        eager_blocks = 0
+        for mod, orig_bc, orig_mgu in self._saved_mlp_fast:
+            has_lora = loras_active and any(
+                bool(getattr(sub, "lora_a_tensors", None))
+                for sub in (*mod.gates, *mod.ups, *mod.downs)
+            )
+            if has_lora:
+                mod.bc = None
+                mod.multi_gu = [None] * len(orig_mgu)
+                eager_blocks += 1
+            else:
+                mod.bc = orig_bc
+                mod.multi_gu = list(orig_mgu)
+
+        for mod, orig_bc_step, orig_mqkv, orig_mqg, orig_mkv in self._saved_attn_fast:
+            sub_linears = (
+                mod.q_proj,
+                mod.k_proj,
+                mod.v_proj,
+                mod.o_proj,
+                getattr(mod, "g_proj", None),
+            )
+            has_lora = loras_active and any(
+                sub is not None and bool(getattr(sub, "lora_a_tensors", None))
+                for sub in sub_linears
+            )
+            if has_lora:
+                mod.bc_attn_step = lambda *_a, **_kw: None
+                mod.multi_qkv = None
+                mod.multi_qg = None
+                mod.multi_kv = None
+                eager_blocks += 1
+            else:
+                mod.bc_attn_step = orig_bc_step
+                mod.multi_qkv = orig_mqkv
+                mod.multi_qg = orig_mqg
+                mod.multi_kv = orig_mkv
+
+        self._lora_eager_blocks = eager_blocks
+        return eager_blocks
+
+    def _reset_cache_locked(self) -> None:
+        """Invalidate Paged KV + recurrent cache whenever active LoRA weights change (C-1)."""
+        self.gen.pagetable.reset_page_table()
+        rc = getattr(self.gen, "recurrent_cache", None)
+        if rc is not None:
+            for attr in ("clear", "reset"):
+                fn = getattr(rc, attr, None)
+                if callable(fn):
+                    fn()
+                    break
+        self._cached_lora_active = None
+
+    def reset_cache(self) -> None:
+        with self._lock:
+            self._reset_cache_locked()
 
     def attach_lora(self, lora_dir: str | Path, *, lora_scaling: float = 1.0) -> Any:
-        """Attach a PEFT LoRA directory (supports 2-stage skeleton + growth stacking)."""
+        """Attach a PEFT LoRA directory, sync eager paths for decode LoRA, and invalidate KV cache (C-1)."""
         from exllamav3.model.lora import LoRA
 
         with self._lock:
             lora = LoRA.from_directory(self.model, str(lora_dir), lora_scaling=lora_scaling)
             self._loras.append(lora)
+            self._sync_lora_fast_paths_locked(True)
+            self._reset_cache_locked()
             return lora
 
     def unload_lora(self, lora: Any) -> None:
-        """Hot-unload a specific LoRA instance without restarting the base model."""
+        """Hot-unload a specific LoRA instance, restore fast-paths if none remain, and reset KV cache (C-1)."""
         with self._lock:
             lora.unload()
             if lora in self._loras:
                 self._loras.remove(lora)
+            self._sync_lora_fast_paths_locked(bool(self._loras))
+            self._reset_cache_locked()
             gc.collect()
             self._torch.cuda.empty_cache()
 
     @contextlib.contextmanager
     def _loras_disabled(self) -> Iterator[None]:
-        """Temporarily detach active LoRA tensors during neutral extraction/summary calls."""
+        """Temporarily detach active LoRA tensors and restore C++ fast-paths for neutral calls."""
         if not self._loras:
             yield
             return
@@ -391,12 +501,14 @@ class ExLlamaV3Gateway:
                 stashed.append((mod, dict(mod.lora_a_tensors), dict(mod.lora_b_tensors)))
                 mod.lora_a_tensors.clear()
                 mod.lora_b_tensors.clear()
+        self._sync_lora_fast_paths_locked(False)
         try:
             yield
         finally:
             for mod, orig_a, orig_b in stashed:
                 mod.lora_a_tensors.update(orig_a)
                 mod.lora_b_tensors.update(orig_b)
+            self._sync_lora_fast_paths_locked(bool(self._loras))
 
     def _compose_gpu_layer_vecs(
         self, axes: Mapping[str, float] | None
@@ -430,6 +542,7 @@ class ExLlamaV3Gateway:
             "recurrent_layers": self.n_recurrent_layers,
             "hooks": self.n_hooks,
             "loras_loaded": len(self._loras),
+            "lora_eager_blocks": self._lora_eager_blocks,
             "cache_stats": self.gen.get_cache_stats(),
             "vram_alloc_mib": round(self._torch.cuda.memory_allocated() / 2**20, 2),
         }
@@ -452,8 +565,16 @@ class ExLlamaV3Gateway:
     ) -> ChatResult:
         from exllamav3.generator.sampler import ComboSampler
 
-        _ = (cache_prompt, id_slot)  # ExLlamaV3 Paged KV automatically caches prefixes
+        _ = id_slot
         with self._lock:
+            effective_lora_active = bool(enable_lora and self._loras)
+            if cache_prompt:
+                if (
+                    self._cached_lora_active is not None
+                    and self._cached_lora_active != effective_lora_active
+                ):
+                    self._reset_cache_locked()
+                self._cached_lora_active = effective_lora_active
             prompt = build_gemma4_messages_prompt(
                 messages, enable_thinking=enable_thinking, add_generation_prompt=True
             )
@@ -480,7 +601,9 @@ class ExLlamaV3Gateway:
                 top_k=64 if temperature > 0.0 else 0,
                 temp_last=True,
             )
-            stop_loop = self.default_stop_on_loop if max_tokens >= 32 else None
+            # Carbon Audit W-7: disable stop_on_loop on deterministic neutral JSON/summary calls
+            is_structured_neutral = (layer_vecs is None) and (temperature == 0.0) and (not enable_lora)
+            stop_loop = None if (is_structured_neutral or max_tokens < 32) else self.default_stop_on_loop
 
             t0 = time.perf_counter()
             ctx_mgr = contextlib.nullcontext() if enable_lora else self._loras_disabled()
@@ -527,24 +650,35 @@ class ExLlamaV3Gateway:
                     "hook_decode_injected_toks": self.steer_state.decode_injected_tokens,
                     "hook_position_fallback_skips": self.steer_state.position_fallback_skips,
                     "enable_lora": enable_lora,
+                    "lora_eager_blocks": self._lora_eager_blocks if effective_lora_active else 0,
                 },
             )
 
     def save_slot(self, filename: str, *, id_slot: int = 0) -> tuple[dict[str, Any], float]:
-        """No-op for Protocol compatibility: ExLlamaV3 manages Paged Prefix Cache in VRAM/RAM."""
         return {"id_slot": id_slot, "filename": filename, "managed_by": "exllamav3_paged_cache"}, 0.0
 
     def restore_slot(self, filename: str, *, id_slot: int = 0) -> tuple[dict[str, Any], float]:
-        """No-op for Protocol compatibility: ExLlamaV3 manages Paged Prefix Cache in VRAM/RAM."""
         return {"id_slot": id_slot, "filename": filename, "managed_by": "exllamav3_paged_cache"}, 0.0
 
     def unload(self) -> None:
-        """Unload all attached LoRAs and the base model to release GPU VRAM cleanly."""
+        """Unload all attached LoRAs, KV cache, and base model to release GPU VRAM cleanly."""
         with self._lock:
             for lora in list(self._loras):
                 lora.unload()
             self._loras.clear()
+            self._sync_lora_fast_paths_locked(False)
+            for m, orig_fwd in self._orig_forwards:
+                m.forward = orig_fwd
+            self._orig_forwards.clear()
+            self._saved_mlp_fast.clear()
+            self._saved_attn_fast.clear()
             self._gpu_axes.clear()
-            self.model.unload()
+            self.steer_state.active = False
+            self.steer_state.layer_vecs = None
+            if getattr(self, "model", None) is not None:
+                self.model.unload()
+            self.gen = None
+            self.cache = None
+            self.model = None
             gc.collect()
             self._torch.cuda.empty_cache()
