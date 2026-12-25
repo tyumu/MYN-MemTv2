@@ -974,17 +974,33 @@ def run_strict_e2e(
                 # Real 9.5k auto-reseed verification (Blind-spot #5):
                 # Step naturally 1 turn at a time via `chat_turn()` (NO bulk `orch.history.append`)
                 # so `projected_tokens` accurately reflects live history and reseeds proactively <= 9,500!
+                # Early turns (< 8,400 tok) use richer multi-topic user messages so we cross 9,500
+                # from the post-maintenance ~3.2k baseline cleanly within ~12-16 live turns.
                 reseed_before = orch.reseed_count
                 pre_reseed_tokens = orch.last_total_tokens
                 reseed_step_trace: list[dict[str, Any]] = []
                 step_idx = 0
                 r_trigger_reseed = r_after_maint_kazuki
-                while orch.reseed_count == reseed_before and step_idx < 12:
-                    u_step, _ = turn_pool[(turn_no + step_idx) % len(turn_pool)]
+                while orch.reseed_count == reseed_before and step_idx < 30:
                     prev_total = orch.last_total_tokens
+                    if prev_total < 8400:
+                        snippets = [
+                            turn_pool[(turn_no + step_idx * 4 + k) % len(turn_pool)][0]
+                            for k in range(5)
+                        ]
+                        u_msg = (
+                            f"[自然増加#{step_idx + 1}] 作業メモをまとめて相談するね。\n"
+                            + "\n".join(f"- {s}" for s in snippets)
+                            + "\nこの中で優先して片付けるべき順番を短く提案してほしい。"
+                        )
+                        req_max_tok = 96
+                    else:
+                        u_step, _ = turn_pool[(turn_no + step_idx) % len(turn_pool)]
+                        u_msg = f"[自然増加#{step_idx + 1}] {u_step} さらに週末の作業計画も一緒に整理しよう。"
+                        req_max_tok = 160
                     r_step = orch.chat_turn(
-                        f"[自然増加#{step_idx + 1}] {u_step} さらに週末の作業計画も一緒に整理しよう。",
-                        max_tokens=160,
+                        u_msg,
+                        max_tokens=req_max_tok,
                         temperature=0.0,
                         state_axes={},
                     )
@@ -997,6 +1013,7 @@ def run_strict_e2e(
                             "cache_n": r_step.cache_n,
                             "prompt_n": r_step.prompt_n,
                             "predicted_n": r_step.predicted_n,
+                            "new_total_tokens": orch.last_total_tokens,
                         }
                     )
                     if orch.reseed_count > reseed_before:
