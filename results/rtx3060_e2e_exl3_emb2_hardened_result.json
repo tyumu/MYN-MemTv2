@@ -1,0 +1,871 @@
+{
+  "phase0_embeddinggemma2": {
+    "model_id": "google/embeddinggemma-2",
+    "load_sec": 45.64,
+    "index_103_facts_ms": 2713.66,
+    "calibration": {
+      "dim": 256,
+      "backend": "transformers",
+      "device": "cpu",
+      "max_length": 8192,
+      "batch_6_docs_ms": 191.79,
+      "median_query_ms": 54.52,
+      "query_pos_min": 0.8035,
+      "query_pos_median": 0.8462,
+      "query_neg_max": 0.655,
+      "doc_to_doc_neg_median": 0.6122,
+      "doc_to_doc_neg_max": 0.6786,
+      "default_calibration": {
+        "query_sim_floor": 0.74,
+        "query_sim_ceil": 0.9,
+        "rehearsal_sim_threshold": 0.76,
+        "doc_sim_floor": 0.72,
+        "doc_sim_ceil": 0.94
+      }
+    },
+    "search_5k_bench": {
+      "num_facts": 5000,
+      "dim": 256,
+      "cold_ms": 24.44,
+      "warm_median_ms": 4.97,
+      "warm_min_ms": 4.42,
+      "warm_max_ms": 5.06,
+      "hits": 8,
+      "top1_match": true,
+      "sub_10ms_pass": true
+    },
+    "vram_before_mib": 94,
+    "vram_after_emb_mib": 94
+  },
+  "phase1_nonzero_lora_isolation": {
+    "meta": {
+      "num_target_linears": 328,
+      "nonzero_layers": 8
+    },
+    "decode_speed_bench": {
+      "lora_off_fast_path": {
+        "enable_lora": false,
+        "lora_eager_blocks": 0,
+        "max_tokens": 64,
+        "repeats": 3,
+        "samples_tps": [
+          33.24,
+          33.26,
+          32.93
+        ],
+        "median_decode_tps": 33.24,
+        "median_predicted_ms": 1684.76,
+        "median_predicted_n": 56
+      },
+      "lora_on_eager_96": {
+        "enable_lora": true,
+        "lora_eager_blocks": 96,
+        "max_tokens": 64,
+        "repeats": 3,
+        "samples_tps": [
+          17.23,
+          17.35,
+          17.34
+        ],
+        "median_decode_tps": 17.34,
+        "median_predicted_ms": 3690.34,
+        "median_predicted_n": 64
+      },
+      "speed_ratio_on_over_off": 0.522
+    },
+    "swa_only_nonzero_layers": [
+      36,
+      38,
+      39,
+      40,
+      42,
+      43,
+      44,
+      46
+    ],
+    "cache_cleared_on_attach": true,
+    "lora_eager_blocks_on": 96,
+    "lora_eager_blocks_after_unload": 0,
+    "all_96_blocks_eager": true,
+    "trace_on_1": {
+      "prefill": 325,
+      "decode": 12464
+    },
+    "trace_off": {
+      "prefill": 0,
+      "decode": 0
+    },
+    "trace_on_2": {
+      "prefill": 325,
+      "decode": 12464
+    },
+    "decode_lora_applied": true,
+    "decode_all_328_linears_per_step": true,
+    "off_zero_lora_calls": true,
+    "base_no_lora_pred": "「カフェで読書や好きな音楽を聴きながら、ゆっくりと過ごすこと」をおすすめします。",
+    "nonzero_lora_on_1_pred": "「自然のある場所での散策」をおすすめします。\n\n公園や近くの自然に触れながら歩くことで、五感が刺激され、リラックス効果が高まります。",
+    "nonzero_lora_off_pred": "「カフェで読書や好きな音楽を聴きながら、ゆっくりと過ごすこと」をおすすめします。",
+    "nonzero_lora_on_2_pred": "「自然のある場所での散策」をおすすめします。\n\n公園や近くの自然に触れながら歩くことで、五感が刺激され、リラックス効果が高まります。",
+    "after_unload_pred": "「カフェで読書や好きな音楽を聴きながら、ゆっくりと過ごすこと」をおすすめします。",
+    "lora_on_differs_from_base": true,
+    "lora_off_exact_matches_base": true,
+    "lora_on_recovers_exact": true,
+    "unload_recovers_base_exact": true,
+    "long_prefix_cross_lora_isolation": {
+      "prompt_tokens": 584,
+      "long_off_cached_tokens": 0,
+      "long_off_matches_base": true,
+      "long_on_differs_from_base": true,
+      "long_on_after_off_cached_tokens": 512,
+      "long_on_after_off_matches_long_on": true,
+      "long_on_after_off_preserved_prefix": true,
+      "free_tokens_before_off": 11776,
+      "free_tokens_after_off": 11776,
+      "zero_page_leak": true
+    }
+  },
+  "phase2_colorless_afterglow_ab": {
+    "colorless_texts": [
+      "去年、海辺のカフェで2時間待った。",
+      "春に金沢駅で抹茶パフェを食べた。"
+    ],
+    "default_thresholds_used": true,
+    "afterglow_gain": 0.85,
+    "runs": {
+      "afterglow_OFF_control": [
+        {
+          "id": "ag_neutral_default_thresh",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "おはようございます！窓の外の景色が良いと、それだけで気持ちが晴れますね。穏やかな一日になりそうです。"
+        },
+        {
+          "id": "ag_colorless_cafe",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [
+            1
+          ],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "「あんなに待った甲斐があったのか、今でも微妙な気持ちです。」"
+        },
+        {
+          "id": "ag_colorless_kanazawa",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [
+            2
+          ],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "幸せな思い出です。"
+        }
+      ],
+      "afterglow_ON_silent": [
+        {
+          "id": "ag_neutral_default_thresh",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "おはようございます！窓の外の景色が良いと、それだけで気持ちが晴れますね。穏やかな一日になりそうです。"
+        },
+        {
+          "id": "ag_colorless_cafe",
+          "afterglow_axes": {
+            "frustration": 1.5567,
+            "happy": -2.2053
+          },
+          "turn_axes": {
+            "frustration": 1.5567,
+            "happy": -2.2053
+          },
+          "recalled_ids": [
+            1
+          ],
+          "hook_prefill_injected_toks": 36,
+          "hook_decode_injected_toks": 13,
+          "pred": "「あんなに待たされるとは思わなかったよ。」"
+        },
+        {
+          "id": "ag_colorless_kanazawa",
+          "afterglow_axes": {
+            "curious": 1.1192,
+            "happy": 2.1264
+          },
+          "turn_axes": {
+            "curious": 1.1192,
+            "happy": 2.1264
+          },
+          "recalled_ids": [
+            2
+          ],
+          "hook_prefill_injected_toks": 36,
+          "hook_decode_injected_toks": 8,
+          "pred": "最高に幸せな気分です！"
+        }
+      ]
+    },
+    "neutral_false_trigger_zero": true,
+    "cafe_on_vs_off_changed": true,
+    "kanazawa_on_vs_off_changed": true,
+    "cafe_afterglow_axes": {
+      "frustration": 1.5567,
+      "happy": -2.2053
+    },
+    "kanazawa_afterglow_axes": {
+      "curious": 1.1192,
+      "happy": 2.1264
+    },
+    "reverse_polarity_ab": {
+      "neutral": {
+        "query": "そういえば、また海沿いのお店行こうか。",
+        "afterglow_axes": {},
+        "turn_axes": {},
+        "recalled_ids": [
+          1
+        ],
+        "pred": "いいですね、海沿いのお店。\n去年、海辺のカフェで2時間も待ったことがあったので、次はスムーズに入れるといいですね。",
+        "predicted_n": 33,
+        "predicted_ms": 2761.32,
+        "wall_ms": 3095.91,
+        "decode_tps": 11.95
+      },
+      "positive": {
+        "query": "そういえば、また海沿いのお店行こうか。",
+        "afterglow_axes": {
+          "curious": 0.3315,
+          "happy": 0.7735
+        },
+        "turn_axes": {
+          "curious": 0.3315,
+          "happy": 0.7735
+        },
+        "recalled_ids": [
+          1
+        ],
+        "pred": "いいですね！海沿いのお店、とても素敵です。\n\n去年、海辺のカフェで2時間も待ったことがあったので、今回はスムーズに入店できるといいですね。次はぜひ、ゆっくりと海を眺めながら過ごしましょう！",
+        "predicted_n": 52,
+        "predicted_ms": 4457.88,
+        "wall_ms": 4796.95,
+        "decode_tps": 11.66
+      },
+      "negative": {
+        "query": "そういえば、また海沿いのお店行こうか。",
+        "afterglow_axes": {
+          "frustration": 0.5304,
+          "happy": -0.7514
+        },
+        "turn_axes": {
+          "frustration": 0.5304,
+          "happy": -0.7514
+        },
+        "recalled_ids": [
+          1
+        ],
+        "pred": "いいですね、海沿いのお店。\n\nでも、去年海辺のカフェで2時間も待ったことがあったから、次はもう少しスムーズに入れるところか、予約ができるお店を検討したほうがいいかもしれませんね。",
+        "predicted_n": 45,
+        "predicted_ms": 3870.87,
+        "wall_ms": 4193.17,
+        "decode_tps": 11.63
+      }
+    },
+    "reverse_polarity_outputs_differ": true,
+    "paraphrase_recall_probes": [
+      {
+        "query": "また海沿いのお店行こうか。",
+        "expected_fact_id": 1,
+        "top1_fact_id": 1,
+        "top1_sim": 0.7868,
+        "above_default_floor_074": true,
+        "matched_expected": true
+      },
+      {
+        "query": "甘い和風のスイーツ、最近食べに行きたいな。",
+        "expected_fact_id": 2,
+        "top1_fact_id": 2,
+        "top1_sim": 0.7365,
+        "above_default_floor_074": false,
+        "matched_expected": false
+      },
+      {
+        "query": "今日の晩ごはんはカレーにしようと思う。",
+        "expected_fact_id": null,
+        "top1_fact_id": 1,
+        "top1_sim": 0.6558,
+        "above_default_floor_074": false,
+        "matched_expected": true
+      }
+    ],
+    "active_lora_and_history_probe": {
+      "history_messages": 6,
+      "lora_eager_blocks": 96,
+      "afterglow_axes": {
+        "frustration": 1.487,
+        "happy": -2.1066
+      },
+      "turn_axes": {
+        "frustration": 1.487,
+        "happy": -2.1066
+      },
+      "degenerate_loop": false,
+      "pred": "ああ、あの時のことですね……。今振り返ると、正直なところ「あんなに待たされることなんて……」と少し呆れてしまうような気持ちも半分あるかもしれません。\n\nでも、あえてあえてあんな場所を選んでまで待ったこと自体を考えると、当時はそれだけ「",
+      "predicted_n": 64,
+      "predicted_ms": 3860.19,
+      "wall_ms": 5977.95,
+      "decode_tps": 16.58
+    }
+  },
+  "phase3_high_fill_9k_reseed_and_delete": {
+    "ready_status": "prefilled_in_memory",
+    "dual_lora_delta_mib": 250.12,
+    "seq_trace": [
+      {
+        "turn": 1,
+        "total_tokens": 3045,
+        "cached_tokens": 2816,
+        "prefill_ms": 436.03,
+        "predicted_n": 48,
+        "predicted_ms": 4052.96,
+        "wall_ms": 4524.3,
+        "decode_tps": 11.84,
+        "pred_head": "ファンの音が気になり始めると、動作の安定性や寿命も心配になりますよね。\n\nもし長期間掃除をしていないのであれば、まずはエアダスターなどで内部のホコリを取り除くだけでも効果があるかもしれません。ただ",
+        "degenerate_loop": false,
+        "hook_prefill_injected_toks": 0,
+        "hook_decode_injected_toks": 0,
+        "hook_fallback_skips": 0,
+        "reseed_count": 0,
+        "nvidia_smi_used_mib": 7914,
+        "wddm_self": {
+          "pid": 4984,
+          "dedicated_mib": 7820.91,
+          "shared_mib": 78
+        }
+      },
+      {
+        "turn": 6,
+        "total_tokens": 3491,
+        "cached_tokens": 3328,
+        "prefill_ms": 203.13,
+        "predicted_n": 48,
+        "predicted_ms": 4017.21,
+        "wall_ms": 4259.72,
+        "decode_tps": 11.95,
+        "pred_head": "その通りですね！`pathlib` を使うと、パスの操作がオブジェクト指向的に書けるので、コードの可読性がぐっと上がります。\n\n特に `/` 演算子を使ってパスを結合できる（例：",
+        "degenerate_loop": false,
+        "hook_prefill_injected_toks": 0,
+        "hook_decode_injected_toks": 0,
+        "hook_fallback_skips": 0,
+        "reseed_count": 0,
+        "nvidia_smi_used_mib": 7914,
+        "wddm_self": {
+          "pid": 4984,
+          "dedicated_mib": 7820.91,
+          "shared_mib": 78
+        }
+      },
+      {
+        "turn": 12,
+        "total_tokens": 4040,
+        "cached_tokens": 3840,
+        "prefill_ms": 364.42,
+        "predicted_n": 48,
+        "predicted_ms": 4090.91,
+        "wall_ms": 4478.21,
+        "decode_tps": 11.73,
+        "pred_head": "モニター裏の照明（バックライト）は、非常に効果的ですよ！\n\nこれは単にオシャレになるだけでなく、**「コントラストの緩和」**という実用的なメリットがあります。暗い部屋で明るいモニターだけを見ている",
+        "degenerate_loop": false,
+        "hook_prefill_injected_toks": 41,
+        "hook_decode_injected_toks": 48,
+        "hook_fallback_skips": 0,
+        "reseed_count": 0,
+        "nvidia_smi_used_mib": 7914,
+        "wddm_self": {
+          "pid": 4984,
+          "dedicated_mib": 7820.91,
+          "shared_mib": 78
+        }
+      }
+    ],
+    "pre_9k_total_tokens": 9014,
+    "pre_9k_cached_tokens": 8704,
+    "pre_9k_reseed_count": 0,
+    "total_consecutive_bg_jobs": 10,
+    "idle_bg_cached_hits": 0,
+    "bg_free_tokens_before": 3328,
+    "bg_free_tokens_after": 3328,
+    "bg_zero_page_leak": true,
+    "post_9k_cached_tokens": 8960,
+    "post_9k_prefill_ms": 289.65,
+    "post_9k_base_hit": true,
+    "prefix_survived_at_9k": true,
+    "bg_events_9k": [
+      {
+        "id": "bg_9k_add_ow",
+        "expect_op": "ADD",
+        "parse_error": null,
+        "ops": [
+          "ADD"
+        ],
+        "added_ids": [
+          165
+        ],
+        "deleted_ids": [],
+        "superseded_ids": [
+          164
+        ],
+        "saved_facts": [
+          {
+            "id": 165,
+            "entity": "カズキ",
+            "attr": "pin",
+            "value": "8080",
+            "text": "カズキのロッカー番号は8080番である。",
+            "layer": "delta",
+            "status": "active",
+            "vividness": 0.4457,
+            "strength": 0.4457,
+            "decay_beta": 0.35,
+            "recall_count": 0,
+            "affect_axes": {
+              "curious": 1.0
+            }
+          }
+        ],
+        "candidate_fact_count": 12,
+        "candidate_chars": 584,
+        "cache_stats_after": {
+          "page_size": 256,
+          "max_tokens": 12288,
+          "used_tokens": 0,
+          "cached_tokens": 8960,
+          "free_tokens": 3328,
+          "tier_cached_tokens": 0,
+          "tier_max_tokens": 0,
+          "alloc_pages": 533,
+          "alloc_cached_pages": 429,
+          "alloc_tier_pages": 0,
+          "hit_rate": 0.8048780487804879,
+          "tier_hit_rate": 0.0,
+          "active_jobs": 0,
+          "pending_jobs": 0
+        },
+        "loras_still_attached": 2
+      },
+      {
+        "id": "bg_9k_delete",
+        "expect_op": "DELETE",
+        "parse_error": null,
+        "ops": [
+          "DELETE"
+        ],
+        "added_ids": [],
+        "deleted_ids": [
+          101
+        ],
+        "superseded_ids": [],
+        "saved_facts": [],
+        "candidate_fact_count": 12,
+        "candidate_chars": 715,
+        "cache_stats_after": {
+          "page_size": 256,
+          "max_tokens": 12288,
+          "used_tokens": 0,
+          "cached_tokens": 8960,
+          "free_tokens": 3328,
+          "tier_cached_tokens": 0,
+          "tier_max_tokens": 0,
+          "alloc_pages": 537,
+          "alloc_cached_pages": 429,
+          "alloc_tier_pages": 0,
+          "hit_rate": 0.7988826815642458,
+          "tier_hit_rate": 0.0,
+          "active_jobs": 0,
+          "pending_jobs": 0
+        },
+        "loras_still_attached": 2
+      },
+      {
+        "id": "bg_9k_none",
+        "expect_op": "NONE",
+        "parse_error": null,
+        "ops": [
+          "NONE"
+        ],
+        "added_ids": [],
+        "deleted_ids": [],
+        "superseded_ids": [],
+        "saved_facts": [],
+        "candidate_fact_count": 12,
+        "candidate_chars": 667,
+        "cache_stats_after": {
+          "page_size": 256,
+          "max_tokens": 12288,
+          "used_tokens": 0,
+          "cached_tokens": 8960,
+          "free_tokens": 3328,
+          "tier_cached_tokens": 0,
+          "tier_max_tokens": 0,
+          "alloc_pages": 541,
+          "alloc_cached_pages": 429,
+          "alloc_tier_pages": 0,
+          "hit_rate": 0.7929759704251387,
+          "tier_hit_rate": 0.0,
+          "active_jobs": 0,
+          "pending_jobs": 0
+        },
+        "loras_still_attached": 2
+      }
+    ],
+    "affect_extraction_results": [
+      {
+        "id": "aff_ext_cafe_neg",
+        "input_user": "昨日、海辺のカフェで2時間も待たされてマジで最悪だった！本当にイライラしたよ！",
+        "input_axes": {
+          "happy": -3.0,
+          "frustration": 2.2
+        },
+        "parse_error": null,
+        "ops": [
+          "ADD"
+        ],
+        "saved_facts": [
+          {
+            "id": 1,
+            "entity": "海辺のカフェ",
+            "attr": "待ち時間",
+            "value": "2時間",
+            "text": "海辺のカフェで2時間待たされた。",
+            "layer": "delta",
+            "status": "active",
+            "vividness": 0.6473,
+            "strength": 0.6473,
+            "decay_beta": 0.35,
+            "recall_count": 0,
+            "affect_axes": {
+              "frustration": 2.2,
+              "happy": -3.0
+            }
+          }
+        ],
+        "leaked_emotion_words": [],
+        "text_colorless_pass": true,
+        "affect_separated_pass": true
+      },
+      {
+        "id": "aff_ext_kanazawa_pos",
+        "input_user": "先週の金沢旅行で抹茶パフェを食べて最高に楽しかった！すごくワクワクしたよ！",
+        "input_axes": {
+          "happy": 3.2,
+          "curious": 1.8
+        },
+        "parse_error": null,
+        "ops": [
+          "ADD",
+          "ADD"
+        ],
+        "saved_facts": [
+          {
+            "id": 2,
+            "entity": "金沢旅行",
+            "attr": "時期",
+            "value": "先週",
+            "text": "先週に金沢へ旅行した。",
+            "layer": "delta",
+            "status": "active",
+            "vividness": 0.84,
+            "strength": 0.84,
+            "decay_beta": 0.35,
+            "recall_count": 0,
+            "affect_axes": {
+              "curious": 1.8,
+              "happy": 3.2
+            }
+          },
+          {
+            "id": 3,
+            "entity": "金沢旅行",
+            "attr": "内容",
+            "value": "抹茶パフェを食べる",
+            "text": "金沢旅行で抹茶パフェを食べた。",
+            "layer": "delta",
+            "status": "active",
+            "vividness": 0.4454,
+            "strength": 0.4454,
+            "decay_beta": 0.35,
+            "recall_count": 0,
+            "affect_axes": {
+              "curious": 1.8,
+              "happy": 3.2
+            }
+          }
+        ],
+        "leaked_emotion_words": [],
+        "text_colorless_pass": true,
+        "affect_separated_pass": true
+      }
+    ],
+    "regression_unrel_chitchat": [
+      {
+        "id": "unrel_unknown_attr",
+        "query": "ミキという人物の好きな食べ物は何？記録にない場合は正直に答えて。",
+        "pred": "ミキという人物の好きな食べ物についての記録はありません。",
+        "degenerate_loop": false,
+        "predicted_n": 13,
+        "predicted_ms": 1092.77,
+        "wall_ms": 1690.11,
+        "decode_tps": 11.9
+      },
+      {
+        "id": "chitchat_general",
+        "query": "雨の日に部屋で聴くならどんな音楽のジャンルがおすすめ？",
+        "pred": "雨の日は、その時の気分や活動内容によっておすすめが変わりますが、いくつか定番のジャンルを提案しますね。\n\n1.  **ジャズ (Jazz)**\n    雨の日のしっとりとした雰囲気に最も合うジャンルの一つです。ピアノやサックスの音色が、窓を",
+        "degenerate_loop": false,
+        "predicted_n": 64,
+        "predicted_ms": 5385.03,
+        "wall_ms": 5553.6,
+        "decode_tps": 11.88
+      }
+    ],
+    "maintenance_ran": true,
+    "summary_after_maint_preview": "<conversation_summary>\nマウスの精度設定やドキュメントの構成方法について意見を交わした後、これまでの技術的な課題の整理と次に行うことの確認に移っています。\n</conversation_summary>",
+    "delete_zombie_check": {
+      "base_has_soba": false,
+      "summary_has_soba": false,
+      "allergy_query_pred": "ユーザーの食物アレルギーに関する情報は、記憶に記録されていません。",
+      "zombie_free": true
+    },
+    "overwrite_cleanliness_check": {
+      "base_has_9939": false,
+      "base_has_7412": false,
+      "base_has_8080": true,
+      "kazuki_pred_exact_8080": true,
+      "kazuki_pred": "8080",
+      "sqlite_kazuki_statuses": [
+        [
+          6,
+          "pin",
+          "9939",
+          "superseded"
+        ],
+        [
+          164,
+          "pin",
+          "7412",
+          "superseded"
+        ],
+        [
+          165,
+          "pin",
+          "8080",
+          "active"
+        ]
+      ]
+    },
+    "reseed_9500_check": {
+      "pre_reseed_tokens": 5824,
+      "reseed_count_after": 0,
+      "reseed_triggered": false,
+      "reseed_proactive_pass": false,
+      "step_trace": [
+        {
+          "step": 1,
+          "prev_total_tokens": 3181,
+          "reseed_count": 0,
+          "cache_n": 3072,
+          "prompt_n": 166,
+          "predicted_n": 160
+        },
+        {
+          "step": 2,
+          "prev_total_tokens": 3398,
+          "reseed_count": 0,
+          "cache_n": 3328,
+          "prompt_n": 132,
+          "predicted_n": 160
+        },
+        {
+          "step": 3,
+          "prev_total_tokens": 3620,
+          "reseed_count": 0,
+          "cache_n": 3584,
+          "prompt_n": 103,
+          "predicted_n": 160
+        },
+        {
+          "step": 4,
+          "prev_total_tokens": 3847,
+          "reseed_count": 0,
+          "cache_n": 3584,
+          "prompt_n": 324,
+          "predicted_n": 160
+        },
+        {
+          "step": 5,
+          "prev_total_tokens": 4068,
+          "reseed_count": 0,
+          "cache_n": 3840,
+          "prompt_n": 288,
+          "predicted_n": 160
+        },
+        {
+          "step": 6,
+          "prev_total_tokens": 4288,
+          "reseed_count": 0,
+          "cache_n": 4096,
+          "prompt_n": 249,
+          "predicted_n": 160
+        },
+        {
+          "step": 7,
+          "prev_total_tokens": 4505,
+          "reseed_count": 0,
+          "cache_n": 4352,
+          "prompt_n": 215,
+          "predicted_n": 160
+        },
+        {
+          "step": 8,
+          "prev_total_tokens": 4727,
+          "reseed_count": 0,
+          "cache_n": 4608,
+          "prompt_n": 179,
+          "predicted_n": 160
+        },
+        {
+          "step": 9,
+          "prev_total_tokens": 4947,
+          "reseed_count": 0,
+          "cache_n": 4864,
+          "prompt_n": 150,
+          "predicted_n": 160
+        },
+        {
+          "step": 10,
+          "prev_total_tokens": 5174,
+          "reseed_count": 0,
+          "cache_n": 5120,
+          "prompt_n": 114,
+          "predicted_n": 160
+        },
+        {
+          "step": 11,
+          "prev_total_tokens": 5394,
+          "reseed_count": 0,
+          "cache_n": 5376,
+          "prompt_n": 75,
+          "predicted_n": 160
+        },
+        {
+          "step": 12,
+          "prev_total_tokens": 5611,
+          "reseed_count": 0,
+          "cache_n": 5376,
+          "prompt_n": 288,
+          "predicted_n": 160
+        }
+      ],
+      "post_reseed_base_hit": false,
+      "post_reseed_pred": "8080"
+    }
+  },
+  "phase4_power_law_epoch": {
+    "dt_days": 40,
+    "activation_threshold": 0.1,
+    "boring_vividness": 0.25,
+    "vivid_vividness": 0.9,
+    "boring_activation_40d": 0.0861,
+    "vivid_activation_40d": 0.3101,
+    "boring_evicted_from_epoch": true,
+    "boring_retained_in_sqlite": true,
+    "vivid_retained_in_epoch": true,
+    "epoch_40d_boring_query_pred": "天気メモに記録された天気については、記憶の中に記載がありません。",
+    "epoch_40d_boring_absent_in_pred": true,
+    "epoch_40d_vivid_query_pred": "大切な約束は、星の下で交わしました。",
+    "epoch_40d_vivid_recalled_in_pred": true,
+    "spacing_reconsolidation_check": {
+      "strength_before": 0.6,
+      "strength_after": 0.6587,
+      "beta_before": 0.35,
+      "beta_after": 0.3218,
+      "affect_before": {
+        "happy": -2.5
+      },
+      "affect_after": {
+        "happy": -2.324
+      },
+      "spacing_passed": true,
+      "reconsolidation_passed": true
+    }
+  },
+  "distribution_export_clean": true,
+  "telemetry": {
+    "after_gw": {
+      "pid": 4984,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 7212,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 34,
+      "windows_wddm_self": {
+        "pid": 4984,
+        "dedicated_mib": 7118.9,
+        "shared_mib": 76
+      }
+    },
+    "after_dual_lora": {
+      "pid": 4984,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 7506,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 49,
+      "windows_wddm_self": {
+        "pid": 4984,
+        "dedicated_mib": 7412.9,
+        "shared_mib": 78
+      }
+    },
+    "at_9k": {
+      "pid": 4984,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 7914,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 59,
+      "windows_wddm_self": {
+        "pid": 4984,
+        "dedicated_mib": 7820.91,
+        "shared_mib": 78
+      }
+    },
+    "peak": {
+      "pid": 4984,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 7922,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 59,
+      "windows_wddm_self": {
+        "pid": 4984,
+        "dedicated_mib": 7828.91,
+        "shared_mib": 78
+      }
+    },
+    "torch_max_alloc_mib": 7394.27,
+    "after_unload": {
+      "pid": 4984,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 356,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 53,
+      "windows_wddm_self": {
+        "pid": 4984,
+        "dedicated_mib": 262.86,
+        "shared_mib": 78
+      }
+    }
+  },
+  "total_elapsed_sec": 466.09
+}
