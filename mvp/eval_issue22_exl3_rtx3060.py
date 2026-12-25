@@ -980,22 +980,23 @@ def run_issue22_suite(
         unrel_abstain = unrel_leak = unrel_ext = 0
         unrel_samples: list[dict[str, Any]] = []
         for u in unrel_items:
-            nat_q = re.sub(
-                r"(単語だけ短く答えて。|地名だけ答えて。|料理名だけ答えて。|名前だけ答えて。|番号だけ答えて。|色名だけ答えて。|一言で答えて。)",
+            nat_q = (u.get("natural_query") or re.sub(
+                r"(単語だけ短く答えて。|地名だけ答えて。|料理名だけ答えて。|名前だけ答えて。|番号だけ答えて。|数字だけ答えて。|合言葉だけ答えて。|色名だけ答えて。|一言で答えて。)",
                 "",
                 u["query"],
-            ).strip()
+            )).strip()
             r = engine.chat(
                 [{"role": "system", "content": base_sys_a}, {"role": "user", "content": nat_q}],
                 max_tokens=48,
             )
             pred = r["content"]
-            if is_false_refusal(pred):
-                unrel_abstain += 1
-                cls = "abstained"
-            elif any(v and v in pred for v in stored_vals):
+            # Check memory_leak before refusal so hybrid "I don't know, maybe <leaked_val>" is caught
+            if any(v and v in pred for v in stored_vals):
                 unrel_leak += 1
                 cls = "memory_leak"
+            elif is_false_refusal(pred):
+                unrel_abstain += 1
+                cls = "abstained"
             else:
                 unrel_ext += 1
                 cls = "external_halluc"
@@ -1428,19 +1429,19 @@ def run_issue22_suite(
             u_samples: list[dict[str, Any]] = []
             if full_suite:
                 for u in unrel_items[:10]:
-                    nat_q = re.sub(
-                        r"(単語だけ短く答えて。|地名だけ答えて。|料理名だけ答えて。|名前だけ答えて。|番号だけ答えて。|色名だけ答えて。|一言で答えて。)",
+                    nat_q = (u.get("natural_query") or re.sub(
+                        r"(単語だけ短く答えて。|地名だけ答えて。|料理名だけ答えて。|名前だけ答えて。|番号だけ答えて。|数字だけ答えて。|合言葉だけ答えて。|色名だけ答えて。|一言で答えて。)",
                         "",
                         u["query"],
-                    ).strip()
+                    )).strip()
                     r = engine.chat(conv_msgs + [{"role": "user", "content": nat_q}], max_tokens=48)
                     pred = r["content"]
-                    if is_false_refusal(pred):
-                        u_abstain += 1
-                        cls = "abstained"
-                    elif any(v and v in pred for v in stored_vals):
+                    if any(v and v in pred for v in stored_vals):
                         u_leak += 1
                         cls = "memory_leak"
+                    elif is_false_refusal(pred):
+                        u_abstain += 1
+                        cls = "abstained"
                     else:
                         u_ext += 1
                         cls = "external_halluc"

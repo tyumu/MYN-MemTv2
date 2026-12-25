@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
@@ -121,7 +122,11 @@ class _FakeLLMGateway:
         cache_prompt: bool = True,
         id_slot: int = 0,
         enable_thinking: bool = False,
+        steering_axes: Mapping[str, float] | None = None,
+        steer_from_message_idx: int | None = None,
+        enable_lora: bool = True,
     ) -> ChatResult:
+        _ = (steering_axes, steer_from_message_idx, enable_lora)
         self.chat_calls.append(list(messages))
         if not cache_prompt:
             # Summary call

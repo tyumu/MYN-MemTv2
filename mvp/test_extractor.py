@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -36,12 +37,18 @@ class _ScriptedExtractorGateway:
         cache_prompt: bool = True,
         id_slot: int = 0,
         enable_thinking: bool = False,
+        steering_axes: Mapping[str, float] | None = None,
+        steer_from_message_idx: int | None = None,
+        enable_lora: bool = True,
     ) -> ChatResult:
         self.calls.append(
             {
                 "messages": list(messages),
                 "temperature": temperature,
                 "cache_prompt": cache_prompt,
+                "steering_axes": dict(steering_axes) if steering_axes else None,
+                "steer_from_message_idx": steer_from_message_idx,
+                "enable_lora": enable_lora,
             }
         )
         content = self._responses.pop(0) if self._responses else '{"ops": [{"op": "NONE"}]}'

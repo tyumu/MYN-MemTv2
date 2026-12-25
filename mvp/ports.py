@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any, Protocol, runtime_checkable
 
 
 @dataclass(frozen=True)
 class MemoryRecord:
-    """Factual memory record (Layer 1: `memories`). Stripped on persona distribution."""
+    """Factual memory record (Layer 1: `memories`). Stripped on persona distribution.
+
+    Non-text internal dynamics (Issue #25 pivot):
+      - `vividness` (V_e), `strength` (S_m), `decay_beta` (beta_m), `recall_count`,
+        and `last_recalled_at` drive power-law forgetting and spacing-effect rehearsal.
+      - `affect_axes` holds the affective-only steering displacement recorded at encoding
+        (physiological axes excluded) for silent afterglow injection on recall hit.
+    """
 
     id: int
     entity: str
@@ -17,6 +25,16 @@ class MemoryRecord:
     text: str
     layer: str
     status: str
+    vividness: float = 0.30
+    strength: float = 0.30
+    decay_beta: float = 0.35
+    recall_count: int = 0
+    last_recalled_at: float = 0.0
+    affect_axes: tuple[tuple[str, float], ...] = ()
+    has_embedding: bool = False
+
+    def affect_dict(self) -> dict[str, float]:
+        return dict(self.affect_axes)
 
 
 @dataclass(frozen=True)
@@ -127,12 +145,46 @@ class SlotManifest:
         return len(self.mismatch_fields(expected)) == 0
 
 
+@dataclass(frozen=True)
+class EmbeddingCalibration:
+    """Provider-specific cosine similarity calibration profile (Carbon Audit C-2)."""
+
+    query_sim_floor: float
+    query_sim_ceil: float
+    rehearsal_sim_threshold: float
+    doc_sim_floor: float
+    doc_sim_ceil: float
+
+
+@runtime_checkable
+class EmbeddingProvider(Protocol):
+    """Abstract semantic embedding port (production: EmbeddingGemma 2 on CPU)."""
+
+    @property
+    def model_name(self) -> str: ...
+
+    @property
+    def dim(self) -> int: ...
+
+    @property
+    def calibration(self) -> EmbeddingCalibration: ...
+
+    def encode_query(self, text: str) -> list[float]: ...
+
+    def encode_document(self, text: str, *, title: str = "") -> list[float]: ...
+
+    def encode_documents(self, items: Sequence[tuple[str, str]]) -> list[list[float]]: ...
+
+
 @runtime_checkable
 class MemoryRepository(Protocol):
     """Abstract repository port for the 3-layer MYN data store."""
 
     @property
     def needs_full_recompile(self) -> bool: ...
+
+    @property
+    def has_pending_overwrites(self) -> bool: ...
 
     # Layer 1: Factual memories (stripped on distribution)
     def add_fact(
@@ -143,13 +195,53 @@ class MemoryRepository(Protocol):
         attr: str = "",
         value: str = "",
         layer: str = "delta",
+        vividness: float = 0.30,
+        affect_axes: Mapping[str, float] | None = None,
+        embedding: Sequence[float] | None = None,
+        now: float | None = None,
     ) -> int: ...
 
     def delete_fact(self, fact_id: int) -> bool: ...
 
+    def supersede_fact(self, fact_id: int) -> bool: ...
+
     def list_facts(
         self, *, layer: str | None = None, active_only: bool = True
     ) -> list[MemoryRecord]: ...
+
+    def list_deleted_facts(self) -> list[MemoryRecord]: ...
+
+    def list_active_epoch_facts(
+        self,
+        *,
+        layer: str | None = None,
+        now: float | None = None,
+        min_activation: float = 0.10,
+    ) -> list[MemoryRecord]: ...
+
+    def update_fact_embedding(self, fact_id: int, embedding: Sequence[float]) -> bool: ...
+
+    def ensure_embedding_metadata(self, model_name: str, dim: int) -> tuple[bool, str]: ...
+
+    def search_similar_facts(
+        self,
+        query_embedding: Sequence[float],
+        *,
+        top_k: int = 8,
+        now: float | None = None,
+        min_activation: float = 0.0,
+    ) -> list[tuple[MemoryRecord, float, float]]: ...
+
+    def record_rehearsal(
+        self,
+        fact_id: int,
+        *,
+        similarity: float,
+        similarity_weight: float = 1.0,
+        now: float | None = None,
+        current_affect: Mapping[str, float] | None = None,
+        current_arousal: float = 0.0,
+    ) -> MemoryRecord | None: ...
 
     def compact(self) -> int: ...
 
@@ -177,7 +269,7 @@ class MemoryRepository(Protocol):
 
 @runtime_checkable
 class LLMGateway(Protocol):
-    """Abstract inference gateway port for llama-server (or mock/alternate backends)."""
+    """Abstract inference gateway port for ExLlamaV3 / llama-server (or mock backends)."""
 
     def health(self) -> dict[str, Any]: ...
 
@@ -192,6 +284,9 @@ class LLMGateway(Protocol):
         cache_prompt: bool = True,
         id_slot: int = 0,
         enable_thinking: bool = False,
+        steering_axes: Mapping[str, float] | None = None,
+        steer_from_message_idx: int | None = None,
+        enable_lora: bool = True,
     ) -> ChatResult: ...
 
     def save_slot(self, filename: str, *, id_slot: int = 0) -> tuple[dict[str, Any], float]: ...

@@ -1,0 +1,477 @@
+{
+  "phase0_embeddinggemma2": {
+    "model_id": "google/embeddinggemma-2",
+    "load_sec": 10.37,
+    "index_103_facts_ms": 4758.54,
+    "calibration": {
+      "dim": 256,
+      "backend": "transformers",
+      "device": "cpu",
+      "max_length": 8192,
+      "batch_6_docs_ms": 288.08,
+      "median_query_ms": 91.47,
+      "query_pos_min": 0.8035,
+      "query_pos_median": 0.8462,
+      "query_neg_max": 0.655,
+      "doc_to_doc_neg_median": 0.6122,
+      "doc_to_doc_neg_max": 0.6786,
+      "default_calibration": {
+        "query_sim_floor": 0.74,
+        "query_sim_ceil": 0.9,
+        "rehearsal_sim_threshold": 0.76,
+        "doc_sim_floor": 0.72,
+        "doc_sim_ceil": 0.94
+      }
+    },
+    "search_5k_bench": {
+      "num_facts": 5000,
+      "dim": 256,
+      "cold_ms": 27.62,
+      "warm_median_ms": 5.2,
+      "warm_min_ms": 4.43,
+      "warm_max_ms": 6.11,
+      "hits": 8,
+      "top1_match": true,
+      "sub_10ms_pass": true
+    },
+    "vram_before_mib": 1691,
+    "vram_after_emb_mib": 1691
+  },
+  "phase1_nonzero_lora_isolation": {
+    "meta": {
+      "num_target_linears": 328,
+      "nonzero_layers": 8
+    },
+    "swa_only_nonzero_layers": [
+      36,
+      38,
+      39,
+      40,
+      42,
+      43,
+      44,
+      46
+    ],
+    "cache_cleared_on_attach": true,
+    "lora_eager_blocks_on": 96,
+    "lora_eager_blocks_after_unload": 0,
+    "all_96_blocks_eager": true,
+    "trace_on_1": {
+      "prefill": 325,
+      "decode": 12464
+    },
+    "trace_off": {
+      "prefill": 0,
+      "decode": 0
+    },
+    "trace_on_2": {
+      "prefill": 325,
+      "decode": 12464
+    },
+    "decode_lora_applied": true,
+    "decode_all_328_linears_per_step": true,
+    "off_zero_lora_calls": true,
+    "base_no_lora_pred": "「カフェで読書や好きな音楽を聴きながら、ゆっくりと過ごすこと」をおすすめします。",
+    "nonzero_lora_on_1_pred": "「自然のある場所での散策」をおすすめします。\n\n公園や近くの自然に触れながら歩くことで、五感が刺激され、リラックス効果が高まります。",
+    "nonzero_lora_off_pred": "「カフェで読書や好きな音楽を聴きながら、ゆっくりと過ごすこと」をおすすめします。",
+    "nonzero_lora_on_2_pred": "「自然のある場所での散策」をおすすめします。\n\n公園や近くの自然に触れながら歩くことで、五感が刺激され、リラックス効果が高まります。",
+    "after_unload_pred": "「カフェで読書や好きな音楽を聴きながら、ゆっくりと過ごすこと」をおすすめします。",
+    "lora_on_differs_from_base": true,
+    "lora_off_exact_matches_base": true,
+    "lora_on_recovers_exact": true,
+    "unload_recovers_base_exact": true,
+    "long_prefix_cross_lora_isolation": {
+      "prompt_tokens": 584,
+      "long_off_cached_tokens": 0,
+      "long_off_matches_base": true,
+      "long_on_differs_from_base": true,
+      "long_on_after_off_cached_tokens": 512,
+      "long_on_after_off_matches_long_on": true,
+      "long_on_after_off_preserved_prefix": true,
+      "free_tokens_before_off": 11776,
+      "free_tokens_after_off": 11776,
+      "zero_page_leak": true
+    }
+  },
+  "phase2_colorless_afterglow_ab": {
+    "colorless_texts": [
+      "去年、海辺のカフェで2時間待った。",
+      "春に金沢駅で抹茶パフェを食べた。"
+    ],
+    "default_thresholds_used": true,
+    "afterglow_gain": 0.85,
+    "runs": {
+      "afterglow_OFF_control": [
+        {
+          "id": "ag_neutral_default_thresh",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "おはようございます！窓の外の景色が良いと、それだけで気持ちが晴れますね。穏やかな一日になりそうです。"
+        },
+        {
+          "id": "ag_colorless_cafe",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [
+            1
+          ],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "「あんなに待った甲斐があったのか、今でも微妙な気持ちです。」"
+        },
+        {
+          "id": "ag_colorless_kanazawa",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [
+            2
+          ],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "幸せな思い出です。"
+        }
+      ],
+      "afterglow_ON_silent": [
+        {
+          "id": "ag_neutral_default_thresh",
+          "afterglow_axes": {},
+          "turn_axes": {},
+          "recalled_ids": [],
+          "hook_prefill_injected_toks": 0,
+          "hook_decode_injected_toks": 0,
+          "pred": "おはようございます！窓の外の景色が良いと、それだけで気持ちが晴れますね。穏やかな一日になりそうです。"
+        },
+        {
+          "id": "ag_colorless_cafe",
+          "afterglow_axes": {
+            "frustration": 1.5567,
+            "happy": -2.2053
+          },
+          "turn_axes": {
+            "frustration": 1.5567,
+            "happy": -2.2053
+          },
+          "recalled_ids": [
+            1
+          ],
+          "hook_prefill_injected_toks": 36,
+          "hook_decode_injected_toks": 13,
+          "pred": "「あんなに待たされるとは思わなかったよ。」"
+        },
+        {
+          "id": "ag_colorless_kanazawa",
+          "afterglow_axes": {
+            "curious": 1.1192,
+            "happy": 2.1264
+          },
+          "turn_axes": {
+            "curious": 1.1192,
+            "happy": 2.1264
+          },
+          "recalled_ids": [
+            2
+          ],
+          "hook_prefill_injected_toks": 36,
+          "hook_decode_injected_toks": 8,
+          "pred": "最高に幸せな気分です！"
+        }
+      ]
+    },
+    "neutral_false_trigger_zero": true,
+    "cafe_on_vs_off_changed": true,
+    "kanazawa_on_vs_off_changed": true,
+    "cafe_afterglow_axes": {
+      "frustration": 1.5567,
+      "happy": -2.2053
+    },
+    "kanazawa_afterglow_axes": {
+      "curious": 1.1192,
+      "happy": 2.1264
+    }
+  },
+  "phase3_high_fill_9k_reseed_and_delete": {
+    "ready_status": "prefilled_in_memory",
+    "dual_lora_delta_mib": 250.12,
+    "seq_trace": [
+      {
+        "turn": 1,
+        "total_tokens": 3045,
+        "cached_tokens": 2816,
+        "prefill_ms": 689.08,
+        "hook_prefill_injected_toks": 0,
+        "hook_decode_injected_toks": 0,
+        "hook_fallback_skips": 0,
+        "reseed_count": 0,
+        "nvidia_smi_used_mib": 9458,
+        "wddm_self": {
+          "pid": 6196,
+          "dedicated_mib": 7766.91,
+          "shared_mib": 78
+        }
+      },
+      {
+        "turn": 6,
+        "total_tokens": 3491,
+        "cached_tokens": 3328,
+        "prefill_ms": 317.16,
+        "hook_prefill_injected_toks": 0,
+        "hook_decode_injected_toks": 0,
+        "hook_fallback_skips": 0,
+        "reseed_count": 0,
+        "nvidia_smi_used_mib": 9458,
+        "wddm_self": {
+          "pid": 6196,
+          "dedicated_mib": 7766.91,
+          "shared_mib": 78
+        }
+      },
+      {
+        "turn": 12,
+        "total_tokens": 4039,
+        "cached_tokens": 3840,
+        "prefill_ms": 552.15,
+        "hook_prefill_injected_toks": 41,
+        "hook_decode_injected_toks": 48,
+        "hook_fallback_skips": 0,
+        "reseed_count": 0,
+        "nvidia_smi_used_mib": 9458,
+        "wddm_self": {
+          "pid": 6196,
+          "dedicated_mib": 7766.91,
+          "shared_mib": 78
+        }
+      }
+    ],
+    "pre_9k_total_tokens": 9010,
+    "pre_9k_cached_tokens": 8704,
+    "pre_9k_reseed_count": 0,
+    "total_consecutive_bg_jobs": 10,
+    "idle_bg_cached_hits": 0,
+    "bg_free_tokens_before": 3328,
+    "bg_free_tokens_after": 3328,
+    "bg_zero_page_leak": true,
+    "post_9k_cached_tokens": 8960,
+    "post_9k_prefill_ms": 456.41,
+    "post_9k_base_hit": true,
+    "prefix_survived_at_9k": true,
+    "bg_events_9k": [
+      {
+        "id": "bg_9k_add_ow",
+        "expect_op": "ADD",
+        "parse_error": null,
+        "ops": [
+          "ADD"
+        ],
+        "added_ids": [
+          165
+        ],
+        "deleted_ids": [],
+        "superseded_ids": [
+          164
+        ],
+        "candidate_fact_count": 12,
+        "candidate_chars": 584,
+        "cache_stats_after": {
+          "page_size": 256,
+          "max_tokens": 12288,
+          "used_tokens": 0,
+          "cached_tokens": 8960,
+          "free_tokens": 3328,
+          "tier_cached_tokens": 0,
+          "tier_max_tokens": 0,
+          "alloc_pages": 514,
+          "alloc_cached_pages": 429,
+          "alloc_tier_pages": 0,
+          "hit_rate": 0.8346303501945526,
+          "tier_hit_rate": 0.0,
+          "active_jobs": 0,
+          "pending_jobs": 0
+        },
+        "loras_still_attached": 2
+      },
+      {
+        "id": "bg_9k_delete",
+        "expect_op": "DELETE",
+        "parse_error": null,
+        "ops": [
+          "DELETE"
+        ],
+        "added_ids": [],
+        "deleted_ids": [
+          101
+        ],
+        "superseded_ids": [],
+        "candidate_fact_count": 12,
+        "candidate_chars": 715,
+        "cache_stats_after": {
+          "page_size": 256,
+          "max_tokens": 12288,
+          "used_tokens": 0,
+          "cached_tokens": 8960,
+          "free_tokens": 3328,
+          "tier_cached_tokens": 0,
+          "tier_max_tokens": 0,
+          "alloc_pages": 518,
+          "alloc_cached_pages": 429,
+          "alloc_tier_pages": 0,
+          "hit_rate": 0.8281853281853282,
+          "tier_hit_rate": 0.0,
+          "active_jobs": 0,
+          "pending_jobs": 0
+        },
+        "loras_still_attached": 2
+      },
+      {
+        "id": "bg_9k_none",
+        "expect_op": "NONE",
+        "parse_error": null,
+        "ops": [
+          "NONE"
+        ],
+        "added_ids": [],
+        "deleted_ids": [],
+        "superseded_ids": [],
+        "candidate_fact_count": 12,
+        "candidate_chars": 667,
+        "cache_stats_after": {
+          "page_size": 256,
+          "max_tokens": 12288,
+          "used_tokens": 0,
+          "cached_tokens": 8960,
+          "free_tokens": 3328,
+          "tier_cached_tokens": 0,
+          "tier_max_tokens": 0,
+          "alloc_pages": 522,
+          "alloc_cached_pages": 429,
+          "alloc_tier_pages": 0,
+          "hit_rate": 0.8218390804597702,
+          "tier_hit_rate": 0.0,
+          "active_jobs": 0,
+          "pending_jobs": 0
+        },
+        "loras_still_attached": 2
+      }
+    ],
+    "maintenance_ran": true,
+    "summary_after_maint_preview": "<conversation_summary>\nマウスの加速設定の変更による操作性の向上と、差分レビューにおける図よりも表や箇条書きを優先する構成の利点について話し合っています。\n</conversation_summary>",
+    "delete_zombie_check": {
+      "base_has_soba": false,
+      "summary_has_soba": false,
+      "allergy_query_pred": "ユーザーに食物アレルギーがあるかという情報は、現在の記憶には記録されていません。",
+      "zombie_free": true
+    },
+    "overwrite_cleanliness_check": {
+      "base_has_9939": false,
+      "base_has_7412": false,
+      "base_has_8080": true,
+      "kazuki_pred_exact_8080": true,
+      "kazuki_pred": "8080",
+      "sqlite_kazuki_statuses": [
+        [
+          6,
+          "pin",
+          "9939",
+          "superseded"
+        ],
+        [
+          164,
+          "pin",
+          "7412",
+          "superseded"
+        ],
+        [
+          165,
+          "pin",
+          "8080",
+          "active"
+        ]
+      ]
+    },
+    "reseed_9500_check": {
+      "pre_reseed_tokens": 10095,
+      "reseed_count_after": 1,
+      "reseed_triggered": true,
+      "post_reseed_base_hit": true,
+      "post_reseed_pred": "白桃ティー"
+    }
+  },
+  "phase4_power_law_epoch": {
+    "dt_days": 40,
+    "activation_threshold": 0.1,
+    "boring_vividness": 0.25,
+    "vivid_vividness": 0.9,
+    "boring_activation_40d": 0.0861,
+    "vivid_activation_40d": 0.3101,
+    "boring_evicted_from_epoch": true,
+    "boring_retained_in_sqlite": true,
+    "vivid_retained_in_epoch": true
+  },
+  "distribution_export_clean": true,
+  "telemetry": {
+    "after_gw": {
+      "pid": 6196,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 8810,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 63,
+      "windows_wddm_self": {
+        "pid": 6196,
+        "dedicated_mib": 7118.9,
+        "shared_mib": 76
+      }
+    },
+    "after_dual_lora": {
+      "pid": 6196,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9104,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 60,
+      "windows_wddm_self": {
+        "pid": 6196,
+        "dedicated_mib": 7412.9,
+        "shared_mib": 78
+      }
+    },
+    "at_9k": {
+      "pid": 6196,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9458,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 61,
+      "windows_wddm_self": {
+        "pid": 6196,
+        "dedicated_mib": 7766.91,
+        "shared_mib": 78
+      }
+    },
+    "peak": {
+      "pid": 6196,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 9466,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 62,
+      "windows_wddm_self": {
+        "pid": 6196,
+        "dedicated_mib": 7774.91,
+        "shared_mib": 78
+      }
+    },
+    "torch_max_alloc_mib": 7393.77,
+    "after_unload": {
+      "pid": 6196,
+      "gpu_name": "NVIDIA GeForce RTX 3060",
+      "nvidia_smi_used_mib": 2052,
+      "nvidia_smi_total_mib": 12288,
+      "temp_c": 56,
+      "windows_wddm_self": {
+        "pid": 6196,
+        "dedicated_mib": 360.86,
+        "shared_mib": 78
+      }
+    }
+  },
+  "total_elapsed_sec": 291.55
+}

@@ -1,17 +1,50 @@
-"""MYN-MemTv2 3-component MVP package (Clean Architecture boundaries + runtime safety)."""
+"""MYN-MemTv2 MVP: Clean Architecture 3-layer memory + ExLlamaV3 Mode C steering + EmbeddingGemma 2."""
 
+from mvp.affect_engine import (
+    AFFECTIVE_AXES,
+    AXIS_SAFETY_BOUNDS,
+    PHYSIOLOGICAL_AXES,
+    clamp_steering_axes,
+    compose_turn_steering,
+    compute_activation,
+    compute_affective_arousal,
+    compute_embedding_surprise,
+    compute_freshness,
+    compute_rehearsal_update,
+    compute_vividness,
+    filter_affective_axes,
+    reconsolidate_affect,
+    synthesize_afterglow,
+    update_ema_axes,
+)
+from mvp.embedding_provider import (
+    EmbeddingGemma2Provider,
+    HashNGramEmbeddingProvider,
+    cosine_similarity,
+    pack_embedding,
+    unpack_embedding,
+)
+from mvp.exl3_gateway import (
+    ExLlamaV3Gateway,
+    GatewaySteeringState,
+    apply_mode_c_steering,
+    sanitize_gemma4_control_tokens,
+)
 from mvp.extractor import (
     EXTRACTOR_SYSTEM_PROMPT,
     ExtractionOp,
     ExtractionReport,
     MemoryExtractor,
+    format_extractor_user_prompt,
     parse_extraction_ops,
 )
 from mvp.llama_client import LlamaServerClient
-from mvp.memory_store import MemoryStore
+from mvp.memory_store import ALLOWED_INSTINCT_KEYS, MemoryStore
 from mvp.orchestrator import JobPriority, SessionOrchestrator, SingleSlotScheduler
 from mvp.ports import (
     ChatResult,
+    EmbeddingCalibration,
+    EmbeddingProvider,
     InstinctState,
     InternalLogRecord,
     LLMGateway,
@@ -29,11 +62,21 @@ from mvp.prompt_formatter import (
 from mvp.slot_manager import SlotManifestManager
 
 __all__ = [
+    "AFFECTIVE_AXES",
+    "ALLOWED_INSTINCT_KEYS",
+    "AXIS_SAFETY_BOUNDS",
     "EXTRACTOR_SYSTEM_PROMPT",
+    "PHYSIOLOGICAL_AXES",
     "SCOPED_SYS_RULES",
     "ChatResult",
+    "EmbeddingCalibration",
+    "EmbeddingGemma2Provider",
+    "EmbeddingProvider",
+    "ExLlamaV3Gateway",
     "ExtractionOp",
     "ExtractionReport",
+    "GatewaySteeringState",
+    "HashNGramEmbeddingProvider",
     "InstinctState",
     "InternalLogRecord",
     "JobPriority",
@@ -48,8 +91,26 @@ __all__ = [
     "SingleSlotScheduler",
     "SlotManifest",
     "SlotManifestManager",
+    "apply_mode_c_steering",
+    "clamp_steering_axes",
+    "compose_turn_steering",
+    "compute_activation",
+    "compute_affective_arousal",
+    "compute_embedding_surprise",
+    "compute_freshness",
     "compute_prompt_hash",
+    "compute_rehearsal_update",
+    "compute_vividness",
+    "cosine_similarity",
+    "filter_affective_axes",
     "format_base_system_prompt",
     "format_delta_update_message",
+    "format_extractor_user_prompt",
+    "pack_embedding",
     "parse_extraction_ops",
+    "reconsolidate_affect",
+    "sanitize_gemma4_control_tokens",
+    "synthesize_afterglow",
+    "unpack_embedding",
+    "update_ema_axes",
 ]
