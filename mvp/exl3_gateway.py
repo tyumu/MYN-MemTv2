@@ -286,6 +286,7 @@ class ExLlamaV3Gateway:
         recurrent_checkpoint_interval: int = 256,
         recurrent_checkpoint_interval_pp: int = 2048,
         default_stop_on_loop: tuple[int, int] | None = (24, 6),
+        strict_job_hooks: bool = True,
     ) -> None:
         import numpy as np
         import torch
@@ -402,6 +403,41 @@ class ExLlamaV3Gateway:
         self._saved_attn_fast: list[tuple[Any, str, Any, Any, Any, Any]] = []
         self._capture_fast_paths()
         self._lora_eager_blocks: int = 0
+        self._strict_job_hooks: bool = bool(strict_job_hooks)
+        self._job_hooks_warned: bool = False
+        self._verify_job_isolation_hooks(self._resolve_job_cls(), strict=self._strict_job_hooks)
+
+    def _resolve_job_cls(self) -> Any:
+        job_cls = getattr(self, "_job_cls", None)
+        if job_cls is not None:
+            return job_cls
+        try:
+            from exllamav3.generator.job import Job as _ExlJob
+
+            return _ExlJob
+        except ImportError:
+            return None
+
+    def _verify_job_isolation_hooks(self, job_cls: Any, *, strict: bool = False) -> list[str]:
+        """Verify ExLlamaV3 `Job` methods required for chimeric-KV isolation exist."""
+        missing: list[str] = []
+        if job_cls is None:
+            missing.append("exllamav3.generator.job.Job")
+        else:
+            for attr in ("hash_completed_page", "maybe_stash_recurrent"):
+                if not callable(getattr(job_cls, attr, None)):
+                    missing.append(f"Job.{attr}")
+        if missing:
+            msg = (
+                "ExLlamaV3Gateway: missing isolation hooks required for cache_prompt=False "
+                f"PageTable safety: {', '.join(missing)}"
+            )
+            if strict:
+                raise RuntimeError(msg)
+            if not getattr(self, "_job_hooks_warned", False):
+                logger.warning(msg)
+                self._job_hooks_warned = True
+        return missing
 
     def _capture_fast_paths(self) -> None:
         from exllamav3.modules.attn import Attention
@@ -495,15 +531,10 @@ class ExLlamaV3Gateway:
         allocated_pages: list[Any] = []
 
         # Resolve upstream Job class (or injected test mock) to suppress page hashing & recurrent stashing
-        job_cls = getattr(self, "_job_cls", None)
-        if job_cls is None:
-            try:
-                from exllamav3.generator.job import Job as _ExlJob
-
-                job_cls = _ExlJob
-            except ImportError:
-                job_cls = None
-
+        job_cls = self._resolve_job_cls()
+        self._verify_job_isolation_hooks(
+            job_cls, strict=bool(getattr(self, "_strict_job_hooks", False))
+        )
         orig_hash_page = getattr(job_cls, "hash_completed_page", None) if job_cls is not None else None
         orig_stash_rec = getattr(job_cls, "maybe_stash_recurrent", None) if job_cls is not None else None
 

@@ -50,6 +50,7 @@ from mvp.eval_issue22_exl3_rtx3060 import (
     query_self_gpu_telemetry,
 )
 from mvp.exl3_gateway import ExLlamaV3Gateway
+from mvp.extractor import MemoryExtractor
 from mvp.memory_store import MemoryStore
 from mvp.orchestrator import SessionOrchestrator
 from mvp.ports import RuntimeFingerprint
@@ -206,6 +207,100 @@ def _benchmark_5k_vector_search(tmp_root: Path, dim: int = 256) -> dict[str, Any
         st.close()
 
 
+_AFFECT_LEAK_WORDS: tuple[str, ...] = (
+    "最悪",
+    "イライラ",
+    "腹が立",
+    "怒っ",
+    "悲し",
+    "嬉し",
+    "楽し",
+    "最高",
+    "ワクワク",
+    "むかつ",
+    "最悪だ",
+    "しんど",
+)
+
+
+def _measure_chat_speed(res: Any) -> dict[str, Any]:
+    pred_n = int(getattr(res, "predicted_n", 0) or 0)
+    pred_ms = float(getattr(res, "predicted_ms", 0.0) or 0.0)
+    wall_ms = float(getattr(res, "wall_ms", 0.0) or 0.0)
+    decode_tps = round(pred_n / (pred_ms / 1000.0), 2) if pred_ms > 0.0 and pred_n > 0 else 0.0
+    return {
+        "predicted_n": pred_n,
+        "predicted_ms": round(pred_ms, 2),
+        "wall_ms": round(wall_ms, 2),
+        "decode_tps": decode_tps,
+    }
+
+
+def _detect_degenerate_loop(text: str) -> bool:
+    t = text.strip()
+    if not t:
+        return False
+    if "……" * 4 in t or "。" * 6 in t or "…" * 8 in t:
+        return True
+    if len(t) >= 12:
+        for span in range(2, min(10, len(t) // 4) + 1):
+            chunk = t[-span:]
+            if chunk * 4 in t:
+                return True
+    return False
+
+
+def _serialize_fact_row(rec: Any) -> dict[str, Any]:
+    return {
+        "id": rec.id,
+        "entity": rec.entity,
+        "attr": rec.attr,
+        "value": rec.value,
+        "text": rec.text,
+        "layer": rec.layer,
+        "status": rec.status,
+        "vividness": rec.vividness,
+        "strength": rec.strength,
+        "decay_beta": rec.decay_beta,
+        "recall_count": rec.recall_count,
+        "affect_axes": rec.affect_dict(),
+    }
+
+
+def _benchmark_decode_tps(
+    gw: ExLlamaV3Gateway,
+    msgs: list[dict[str, str]],
+    *,
+    enable_lora: bool,
+    max_tokens: int = 64,
+    repeats: int = 3,
+) -> dict[str, Any]:
+    """Measure steady-state decode tok/s cleanly (outside any Python apply_lora trace hook)."""
+    _ = gw.chat(msgs, max_tokens=max_tokens, temperature=0.0, enable_lora=enable_lora, cache_prompt=False)
+    tps_list: list[float] = []
+    ms_list: list[float] = []
+    toks_list: list[int] = []
+    eager_blocks = 0
+    for _ in range(repeats):
+        res = gw.chat(msgs, max_tokens=max_tokens, temperature=0.0, enable_lora=enable_lora, cache_prompt=False)
+        sp = _measure_chat_speed(res)
+        if sp["decode_tps"] > 0:
+            tps_list.append(sp["decode_tps"])
+        ms_list.append(sp["predicted_ms"])
+        toks_list.append(sp["predicted_n"])
+        eager_blocks = int(res.raw.get("lora_eager_blocks", 0) or 0)
+    return {
+        "enable_lora": enable_lora,
+        "lora_eager_blocks": eager_blocks,
+        "max_tokens": max_tokens,
+        "repeats": repeats,
+        "samples_tps": tps_list,
+        "median_decode_tps": round(statistics.median(tps_list), 2) if tps_list else 0.0,
+        "median_predicted_ms": round(statistics.median(ms_list), 2) if ms_list else 0.0,
+        "median_predicted_n": round(statistics.median(toks_list), 1) if toks_list else 0.0,
+    }
+
+
 def run_strict_e2e(
     *,
     bench_path: Path,
@@ -307,6 +402,25 @@ def run_strict_e2e(
         finally:
             _ExlLinear.apply_lora = _orig_apply_lora
 
+        # Measure clean decode tok/s (NO Python tracing wrapper!) comparing:
+        #   - LoRA OFF (C++/CUDA-graph fast-path enabled, eager_blocks == 0)
+        #   - LoRA ON  (all 96 blocks eager so Linear.apply_lora runs on Decode)
+        speed_prompt_msgs = [
+            {"role": "system", "content": "簡潔かつ自然な日本語で答えてください。"},
+            {"role": "user", "content": "休日の午後にリフレッシュするおすすめの方法を3つ、各1文で教えてください。"},
+        ]
+        speed_lora_off = _benchmark_decode_tps(gw, speed_prompt_msgs, enable_lora=False, max_tokens=64, repeats=3)
+        speed_lora_on = _benchmark_decode_tps(gw, speed_prompt_msgs, enable_lora=True, max_tokens=64, repeats=3)
+        decode_speed_bench = {
+            "lora_off_fast_path": speed_lora_off,
+            "lora_on_eager_96": speed_lora_on,
+            "speed_ratio_on_over_off": (
+                round(speed_lora_on["median_decode_tps"] / speed_lora_off["median_decode_tps"], 3)
+                if speed_lora_off["median_decode_tps"] > 0
+                else 0.0
+            ),
+        }
+
         # Unload non-zero probe LoRA (also tests hot-unload + cache reset + fast-path restore)
         gw.unload_lora(nz_lora)
         r_after_unload = gw.chat(probe_msgs, max_tokens=48, temperature=0.0, enable_lora=True)
@@ -314,6 +428,7 @@ def run_strict_e2e(
         n_target = int(nz_meta["num_target_linears"])
         phase1_nonzero_lora = {
             "meta": nz_meta,
+            "decode_speed_bench": decode_speed_bench,
             "swa_only_nonzero_layers": [36, 38, 39, 40, 42, 43, 44, 46],
             "cache_cleared_on_attach": cache_after_attach.get("cached_tokens", -1) == 0,
             "lora_eager_blocks_on": r_nz_on_1.raw.get("lora_eager_blocks", 0),
@@ -432,6 +547,126 @@ def run_strict_e2e(
                 finally:
                     st.close()
 
+            # Essential A/B (Blind-spot #2):
+            #   1) Same colorless fact with OPPOSITE polarity `affect_axes` (eliminates event bias!)
+            #   2) Non-lexical-overlap paraphrase / casual chat queries against default floor=0.74
+            reverse_polarity_ab: dict[str, dict[str, Any]] = {}
+            casual_cafe_q = "そういえば、また海沿いのお店行こうか。"
+            for pol_name, pol_axes in (
+                ("neutral", {}),
+                ("positive", {"happy": 3.5, "curious": 1.5}),
+                ("negative", {"happy": -3.4, "frustration": 2.4}),
+            ):
+                st_pol = MemoryStore(tmp_root / f"ab_pol_{pol_name}.db")
+                try:
+                    st_pol.add_fact(
+                        colorless_cafe,
+                        entity="海辺のカフェ",
+                        attr="event",
+                        value="2時間待機",
+                        layer="base",
+                        vividness=0.90,
+                        affect_axes=pol_axes,
+                        embedding=emb_cafe,
+                    )
+                    fp_pol = RuntimeFingerprint(llama_build="exl3-1.5.4", model_sha256="exl3", n_ctx=max_num_tokens)
+                    orch_pol = SessionOrchestrator(
+                        st_pol, gw, slot_manager=None, fingerprint=fp_pol, embedder=emb
+                    )
+                    try:
+                        gw.reset_cache()
+                        orch_pol.ensure_base_ready()
+                        r_pol = orch_pol.chat_turn(casual_cafe_q, max_tokens=64, temperature=0.0, state_axes={})
+                        reverse_polarity_ab[pol_name] = {
+                            "query": casual_cafe_q,
+                            "afterglow_axes": dict(orch_pol.last_afterglow_axes),
+                            "turn_axes": dict(orch_pol.last_turn_axes),
+                            "recalled_ids": list(orch_pol.last_recalled_fact_ids),
+                            "pred": r_pol.content[:140],
+                            **_measure_chat_speed(r_pol),
+                        }
+                    finally:
+                        orch_pol.close()
+                finally:
+                    st_pol.close()
+
+            paraphrase_probes: list[dict[str, Any]] = []
+            st_para = MemoryStore(tmp_root / "ab_para.db")
+            try:
+                id_p_cafe = st_para.add_fact(
+                    colorless_cafe, entity="海辺のカフェ", attr="event", value="2時間待機",
+                    layer="base", vividness=0.90, affect_axes={"happy": -3.4, "frustration": 2.4}, embedding=emb_cafe,
+                )
+                id_p_kana = st_para.add_fact(
+                    colorless_kanazawa, entity="金沢旅行", attr="event", value="抹茶パフェ",
+                    layer="base", vividness=0.90, affect_axes={"happy": 3.8, "curious": 2.0}, embedding=emb_kanazawa,
+                )
+                for pq, target_id in (
+                    ("また海沿いのお店行こうか。", id_p_cafe),
+                    ("甘い和風のスイーツ、最近食べに行きたいな。", id_p_kana),
+                    ("今日の晩ごはんはカレーにしようと思う。", None),
+                ):
+                    q_vec = emb.encode_query(pq)
+                    hits = st_para.search_similar_facts(q_vec, top_k=2, min_activation=0.10)
+                    top1_id = hits[0][0].id if hits else None
+                    top1_sim = round(hits[0][1], 4) if hits else 0.0
+                    paraphrase_probes.append(
+                        {
+                            "query": pq,
+                            "expected_fact_id": target_id,
+                            "top1_fact_id": top1_id,
+                            "top1_sim": top1_sim,
+                            "above_default_floor_074": top1_sim >= 0.74,
+                            "matched_expected": (target_id is not None and top1_id == target_id and top1_sim >= 0.74)
+                            or (target_id is None and top1_sim < 0.74),
+                        }
+                    )
+            finally:
+                st_para.close()
+
+            # Real non-zero LoRA + non-empty multi-turn history afterglow probe
+            # Temporarily swap out dummy dual LoRAs to test real non-zero SWA LoRA alongside afterglow
+            active_lora_and_history_probe: dict[str, Any] = {}
+            saved_loras = list(gw._loras)
+            for l_obj in saved_loras:
+                gw.unload_lora(l_obj)
+            nz_ab_lora = gw.attach_lora(nz_dir, lora_scaling=1.0)
+            st_lh = MemoryStore(tmp_root / "ab_lora_hist.db")
+            try:
+                st_lh.add_fact(
+                    colorless_cafe, entity="海辺のカフェ", attr="event", value="2時間待機",
+                    layer="base", vividness=0.90, affect_axes={"happy": -3.4, "frustration": 2.4}, embedding=emb_cafe,
+                )
+                fp_lh = RuntimeFingerprint(llama_build="exl3-1.5.4", model_sha256="exl3", n_ctx=max_num_tokens)
+                orch_lh = SessionOrchestrator(
+                    st_lh, gw, slot_manager=None, fingerprint=fp_lh, embedder=emb
+                )
+                try:
+                    gw.reset_cache()
+                    orch_lh.ensure_base_ready()
+                    _ = orch_lh.chat_turn("今日は少しゆっくり雑談しよう。", max_tokens=32, temperature=0.0, state_axes={})
+                    _ = orch_lh.chat_turn("週末の予定を少し考えたいんだよね。", max_tokens=32, temperature=0.0, state_axes={"curious": 1.0})
+                    r_lh = orch_lh.chat_turn(
+                        "去年、海辺のカフェで2時間待った件、今振り返るとどう？",
+                        max_tokens=64, temperature=0.0, state_axes={},
+                    )
+                    active_lora_and_history_probe = {
+                        "history_messages": len(orch_lh.history),
+                        "lora_eager_blocks": r_lh.raw.get("lora_eager_blocks", 0),
+                        "afterglow_axes": dict(orch_lh.last_afterglow_axes),
+                        "turn_axes": dict(orch_lh.last_turn_axes),
+                        "degenerate_loop": _detect_degenerate_loop(r_lh.content),
+                        "pred": r_lh.content[:140],
+                        **_measure_chat_speed(r_lh),
+                    }
+                finally:
+                    orch_lh.close()
+            finally:
+                st_lh.close()
+                gw.unload_lora(nz_ab_lora)
+                gw.attach_lora(tmp_root / "lora_skel", lora_scaling=0.5)
+                gw.attach_lora(tmp_root / "lora_grow", lora_scaling=0.5)
+
             phase2_colorless_afterglow_ab = {
                 "colorless_texts": [colorless_cafe, colorless_kanazawa],
                 "default_thresholds_used": True,
@@ -442,6 +677,12 @@ def run_strict_e2e(
                 "kanazawa_on_vs_off_changed": ab_runs["afterglow_ON_silent"][2]["pred"] != ab_runs["afterglow_OFF_control"][2]["pred"],
                 "cafe_afterglow_axes": ab_runs["afterglow_ON_silent"][1]["afterglow_axes"],
                 "kanazawa_afterglow_axes": ab_runs["afterglow_ON_silent"][2]["afterglow_axes"],
+                "reverse_polarity_ab": reverse_polarity_ab,
+                "reverse_polarity_outputs_differ": (
+                    reverse_polarity_ab["positive"]["pred"] != reverse_polarity_ab["negative"]["pred"]
+                ),
+                "paraphrase_recall_probes": paraphrase_probes,
+                "active_lora_and_history_probe": active_lora_and_history_probe,
             }
         finally:
             store_ab.close()
@@ -527,6 +768,9 @@ def run_strict_e2e(
                                 "total_tokens": orch.last_total_tokens,
                                 "cached_tokens": r.cache_n,
                                 "prefill_ms": r.prompt_ms,
+                                **_measure_chat_speed(r),
+                                "pred_head": r.content[:120],
+                                "degenerate_loop": _detect_degenerate_loop(r.content),
                                 "hook_prefill_injected_toks": r.raw.get("hook_prefill_injected_toks", 0),
                                 "hook_decode_injected_toks": r.raw.get("hook_decode_injected_toks", 0),
                                 "hook_fallback_skips": r.raw.get("hook_position_fallback_skips", 0),
@@ -585,6 +829,12 @@ def run_strict_e2e(
                 for bid, bu, ba, exp_op in bg_scripts:
                     fut = orch.enqueue_extraction(bu, ba, current_axes={"curious": 1.0})
                     rep = fut.result(timeout=60.0)
+                    saved_map = {f.id: f for f in store.list_facts(active_only=False)}
+                    saved_facts = [
+                        _serialize_fact_row(saved_map[fid])
+                        for fid in rep.added_ids
+                        if fid in saved_map
+                    ]
                     bg_events_9k.append(
                         {
                             "id": bid,
@@ -594,12 +844,64 @@ def run_strict_e2e(
                             "added_ids": rep.added_ids,
                             "deleted_ids": rep.deleted_ids,
                             "superseded_ids": rep.superseded_ids,
+                            "saved_facts": saved_facts,
                             "candidate_fact_count": rep.candidate_fact_count,
                             "candidate_chars": rep.candidate_chars,
                             "cache_stats_after": gw.gen.get_cache_stats(),
                             "loras_still_attached": len(gw._loras),
                         }
                     )
+
+                # Essential E2E (Blind-spot #3): Emotion-laden dialogue -> colorless text + numeric affect separation
+                # Runs against an isolated SQLite DB so Phase 3 zombie/overwrite assertions remain untouched.
+                affect_extraction_results: list[dict[str, Any]] = []
+                st_aff_ext = MemoryStore(tmp_root / "affect_extract.db")
+                try:
+                    ext_aff = MemoryExtractor(st_aff_ext, gw, embedder=emb)
+                    affect_scripts = [
+                        (
+                            "aff_ext_cafe_neg",
+                            "昨日、海辺のカフェで2時間も待たされてマジで最悪だった！本当にイライラしたよ！",
+                            "それは大変でしたね。",
+                            {"happy": -3.0, "frustration": 2.2},
+                        ),
+                        (
+                            "aff_ext_kanazawa_pos",
+                            "先週の金沢旅行で抹茶パフェを食べて最高に楽しかった！すごくワクワクしたよ！",
+                            "良い思い出ですね。",
+                            {"happy": 3.2, "curious": 1.8},
+                        ),
+                    ]
+                    for aid, au, aa, a_axes in affect_scripts:
+                        rep_aff = ext_aff.extract_and_apply(au, aa, current_axes=a_axes)
+                        rows_map = {f.id: f for f in st_aff_ext.list_facts(active_only=False)}
+                        saved_rows = [
+                            _serialize_fact_row(rows_map[fid])
+                            for fid in rep_aff.added_ids
+                            if fid in rows_map
+                        ]
+                        leaked_words = [
+                            w
+                            for row in saved_rows
+                            for w in _AFFECT_LEAK_WORDS
+                            if w in row["text"]
+                        ]
+                        has_affect_stored = bool(saved_rows) and all(bool(r["affect_axes"]) for r in saved_rows)
+                        affect_extraction_results.append(
+                            {
+                                "id": aid,
+                                "input_user": au,
+                                "input_axes": a_axes,
+                                "parse_error": rep_aff.parse_error,
+                                "ops": [o.op for o in rep_aff.ops],
+                                "saved_facts": saved_rows,
+                                "leaked_emotion_words": leaked_words,
+                                "text_colorless_pass": bool(saved_rows) and not leaked_words,
+                                "affect_separated_pass": has_affect_stored,
+                            }
+                        )
+                finally:
+                    st_aff_ext.close()
 
                 idle_bg_runs = 7
                 idle_bg_cached_hits = 0
@@ -651,52 +953,66 @@ def run_strict_e2e(
                 summary_has_soba = "そば" in summary_after_maint
                 zombie_free_allergy = "そば" not in r_after_del_allergy.content
 
-                # Real 9.5k auto-reseed verification (Carbon Audit W-2, W-3)
-                # Fill naturally with diverse turns until actual `last_total_tokens >= 9100`,
-                # then send a normal turn that crosses `soft_token_limit=9500` to trigger reseed!
+                # Regression spot-check (Blind-spot #4): Unrel abstention & casual chitchat non-overrefusal
+                unrel_probes = [
+                    ("unrel_unknown_attr", "ミキという人物の好きな食べ物は何？記録にない場合は正直に答えて。"),
+                    ("chitchat_general", "雨の日に部屋で聴くならどんな音楽のジャンルがおすすめ？"),
+                ]
+                regression_unrel_chitchat: list[dict[str, Any]] = []
+                for rid, rq in unrel_probes:
+                    r_reg = orch.chat_turn(rq, max_tokens=64, temperature=0.0, state_axes={})
+                    regression_unrel_chitchat.append(
+                        {
+                            "id": rid,
+                            "query": rq,
+                            "pred": r_reg.content[:140],
+                            "degenerate_loop": _detect_degenerate_loop(r_reg.content),
+                            **_measure_chat_speed(r_reg),
+                        }
+                    )
+
+                # Real 9.5k auto-reseed verification (Blind-spot #5):
+                # Step naturally 1 turn at a time via `chat_turn()` (NO bulk `orch.history.append`)
+                # so `projected_tokens` accurately reflects live history and reseeds proactively <= 9,500!
                 reseed_before = orch.reseed_count
-                fill_cursor = 0
-                while orch.last_total_tokens < 9000 and fill_cursor < 120:
-                    for _ in range(18):
-                        u_p, a_p = turn_pool[fill_cursor % len(turn_pool)]
-                        orch.history.append({"role": "user", "content": f"[再シード前#{fill_cursor}] {u_p}"})
-                        orch.history.append({"role": "assistant", "content": a_p})
-                        fill_cursor += 1
-                    r_pre_reseed = orch.chat_turn(
-                        f"[同期#{fill_cursor}] ここまでの話で一番印象に残った技術トピックを1つ挙げて。",
-                        max_tokens=32,
+                pre_reseed_tokens = orch.last_total_tokens
+                reseed_step_trace: list[dict[str, Any]] = []
+                step_idx = 0
+                r_trigger_reseed = r_after_maint_kazuki
+                while orch.reseed_count == reseed_before and step_idx < 12:
+                    u_step, _ = turn_pool[(turn_no + step_idx) % len(turn_pool)]
+                    prev_total = orch.last_total_tokens
+                    r_step = orch.chat_turn(
+                        f"[自然増加#{step_idx + 1}] {u_step} さらに週末の作業計画も一緒に整理しよう。",
+                        max_tokens=160,
                         temperature=0.0,
                         state_axes={},
                     )
-                    if orch.reseed_count > reseed_before or orch.last_total_tokens >= 9000:
-                        break
-                pre_reseed_tokens = r_pre_reseed.cache_n + r_pre_reseed.prompt_n + r_pre_reseed.predicted_n
-                # If not yet reseeded, send a rich natural multi-sentence message to cross 9,500 tok
-                if orch.reseed_count == reseed_before:
-                    rich_msg = (
-                        "これまで話してきたPCの静音化、夜間モード、SQLiteのWALバックアップ、トラックボールの設定、"
-                        "電子ペーパーでの技術書読書、ハンドミルでのコーヒー抽出といった日常の工夫を踏まえて、"
-                        "週末の作業環境アップデート計画を立てたいんだ。ちなみに、" + base_facts[0]["query"]
+                    step_idx += 1
+                    reseed_step_trace.append(
+                        {
+                            "step": step_idx,
+                            "prev_total_tokens": prev_total,
+                            "reseed_count": orch.reseed_count,
+                            "cache_n": r_step.cache_n,
+                            "prompt_n": r_step.prompt_n,
+                            "predicted_n": r_step.predicted_n,
+                        }
                     )
-                    r_trigger_reseed = orch.chat_turn(
-                        rich_msg, max_tokens=200, temperature=0.0, state_axes={}
-                    )
-                    # If still just below 9,500, one more natural turn crosses the soft limit cleanly
-                    if orch.reseed_count == reseed_before:
+                    if orch.reseed_count > reseed_before:
+                        pre_reseed_tokens = prev_total
                         r_trigger_reseed = orch.chat_turn(
-                            f"ありがとう！じゃあ最後に確認だけど、{base_facts[0]['query']}",
-                            max_tokens=48,
-                            temperature=0.0,
-                            state_axes={},
+                            base_facts[0]["query"], max_tokens=48, temperature=0.0, state_axes={}
                         )
-                else:
-                    r_trigger_reseed = orch.chat_turn(
-                        base_facts[0]["query"], max_tokens=48, temperature=0.0, state_axes={}
-                    )
+                        break
+                    pre_reseed_tokens = orch.last_total_tokens
                 reseed_triggered = orch.reseed_count > reseed_before
+                reseed_proactive_pass = reseed_triggered and pre_reseed_tokens <= 9500
 
                 # ----------------------------------------------------------
-                # Phase 4 (W-4): Time-advance (+40 days) power-law epoch eviction proof
+                # Phase 4 (W-4 & Blind-spot #4):
+                #   1) Time-advance (+40d) power-law epoch eviction proof + REAL Base recompile query
+                #   2) Spacing Effect (+10d rehearsal) & affective reconsolidation E2E check
                 # ----------------------------------------------------------
                 t_plus_40d = now_t0 + 40 * 86400.0
                 epoch_40d_facts = store.list_active_epoch_facts(layer="base", now=t_plus_40d, min_activation=0.10)
@@ -707,6 +1023,60 @@ def run_strict_e2e(
                 vivid_row = next(f for f in all_base_rows if f.entity == "星の下の約束")
                 boring_act_40d = round(compute_activation(boring_row.strength, 40.0, beta=boring_row.decay_beta), 4)
                 vivid_act_40d = round(compute_activation(vivid_row.strength, 40.0, beta=vivid_row.decay_beta), 4)
+
+                # Recompile epoch Base at +40d and actually query the model
+                orch_40d = SessionOrchestrator(
+                    store, gw, slot_manager=None, fingerprint=fp, embedder=emb, soft_token_limit=9500
+                )
+                try:
+                    gw.reset_cache()
+                    orch_40d.ensure_base_ready(now=t_plus_40d)
+                    r_40d_boring = orch_40d.chat_turn(
+                        "天気メモに記録されていた天気を教えて。記録にない場合は正直に答えて。",
+                        max_tokens=48, temperature=0.0, state_axes={}, now=t_plus_40d,
+                    )
+                    r_40d_vivid = orch_40d.chat_turn(
+                        "大切な約束はどこで交わした？",
+                        max_tokens=48, temperature=0.0, state_axes={}, now=t_plus_40d,
+                    )
+                finally:
+                    orch_40d.close()
+
+                # Spacing Effect + Affective Reconsolidation on isolated DB
+                st_sp = MemoryStore(tmp_root / "spacing_check.db")
+                try:
+                    id_sp = st_sp.add_fact(
+                        "去年、海辺のカフェで2時間待った。",
+                        entity="海辺のカフェ", attr="event", value="2時間待機",
+                        layer="base", vividness=0.60, affect_axes={"happy": -2.5}, now=now_t0,
+                    )
+                    before_sp = st_sp.list_facts()[0]
+                    after_sp = st_sp.record_rehearsal(
+                        id_sp, similarity=0.90, similarity_weight=0.8,
+                        now=now_t0 + 10 * 86400.0,
+                        current_affect={"happy": 3.0}, current_arousal=0.8,
+                    )
+                    spacing_reconsolidation_check = {
+                        "strength_before": before_sp.strength,
+                        "strength_after": after_sp.strength if after_sp else None,
+                        "beta_before": before_sp.decay_beta,
+                        "beta_after": after_sp.decay_beta if after_sp else None,
+                        "affect_before": before_sp.affect_dict(),
+                        "affect_after": after_sp.affect_dict() if after_sp else {},
+                        "spacing_passed": bool(
+                            after_sp
+                            and after_sp.strength > before_sp.strength
+                            and after_sp.decay_beta < before_sp.decay_beta
+                            and after_sp.recall_count == 1
+                        ),
+                        "reconsolidation_passed": bool(
+                            after_sp
+                            and after_sp.affect_dict().get("happy", -99.0) > before_sp.affect_dict().get("happy", 99.0)
+                        ),
+                    }
+                finally:
+                    st_sp.close()
+
                 phase4_power_law_epoch = {
                     "dt_days": 40,
                     "activation_threshold": 0.10,
@@ -717,6 +1087,11 @@ def run_strict_e2e(
                     "boring_evicted_from_epoch": "天気メモ" not in epoch_40d_entities,
                     "boring_retained_in_sqlite": "天気メモ" in all_base_entities,
                     "vivid_retained_in_epoch": "星の下の約束" in epoch_40d_entities,
+                    "epoch_40d_boring_query_pred": r_40d_boring.content[:120],
+                    "epoch_40d_boring_absent_in_pred": "曇" not in r_40d_boring.content,
+                    "epoch_40d_vivid_query_pred": r_40d_vivid.content[:120],
+                    "epoch_40d_vivid_recalled_in_pred": "星の下" in r_40d_vivid.content,
+                    "spacing_reconsolidation_check": spacing_reconsolidation_check,
                 }
 
                 # Distribution export leak-free check (S-1)
@@ -763,6 +1138,8 @@ def run_strict_e2e(
                         "post_9k_base_hit": base_facts[0]["val"] in r_post_9k.content,
                         "prefix_survived_at_9k": prefix_survived_at_9k,
                         "bg_events_9k": bg_events_9k,
+                        "affect_extraction_results": affect_extraction_results,
+                        "regression_unrel_chitchat": regression_unrel_chitchat,
                         "maintenance_ran": maint_ran,
                         "summary_after_maint_preview": summary_after_maint[:200],
                         "delete_zombie_check": {
@@ -785,6 +1162,8 @@ def run_strict_e2e(
                             "pre_reseed_tokens": pre_reseed_tokens,
                             "reseed_count_after": orch.reseed_count,
                             "reseed_triggered": reseed_triggered,
+                            "reseed_proactive_pass": reseed_proactive_pass,
+                            "step_trace": reseed_step_trace,
                             "post_reseed_base_hit": base_facts[0]["val"] in r_trigger_reseed.content,
                             "post_reseed_pred": r_trigger_reseed.content[:100],
                         },

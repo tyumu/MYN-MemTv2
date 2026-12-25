@@ -217,6 +217,8 @@ class MemoryRepository(Protocol):
         layer: str | None = None,
         now: float | None = None,
         min_activation: float = 0.10,
+        max_facts: int | None = None,
+        max_chars: int | None = None,
     ) -> list[MemoryRecord]: ...
 
     def update_fact_embedding(self, fact_id: int, embedding: Sequence[float]) -> bool: ...

@@ -142,6 +142,8 @@ class SessionOrchestrator:
         max_rehearsal_hits: int = 2,
         max_summary_input_chars: int = 1600,
         ema_alpha: float = 0.30,
+        base_max_facts: int | None = 200,
+        base_max_chars: int | None = 6000,
     ) -> None:
         if soft_token_limit >= fingerprint.n_ctx:
             raise ValueError("soft_token_limit must be strictly smaller than n_ctx")
@@ -176,6 +178,8 @@ class SessionOrchestrator:
         self.max_rehearsal_hits = max_rehearsal_hits
         self.max_summary_input_chars = max_summary_input_chars
         self.ema_alpha = ema_alpha
+        self.base_max_facts = base_max_facts
+        self.base_max_chars = base_max_chars
 
         self.scheduler = SingleSlotScheduler()
         self._bg_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="myn-bg")
@@ -201,9 +205,13 @@ class SessionOrchestrator:
         self._bg_executor.shutdown(wait=True)
 
     def _build_base_prompt_and_manifest(self, *, now: float | None = None) -> tuple[str, SlotManifest]:
-        """Compile Base `<memory_state>` for the current epoch (filtering faded R_m < tau)."""
+        """Compile Base `<memory_state>` for the current epoch (filtering faded R_m < tau & capping budget)."""
         base_facts = self.repo.list_active_epoch_facts(
-            layer="base", now=now, min_activation=self.activation_threshold
+            layer="base",
+            now=now,
+            min_activation=self.activation_threshold,
+            max_facts=self.base_max_facts,
+            max_chars=self.base_max_chars,
         )
         sys_prompt = format_base_system_prompt(base_facts)
         p_hash = compute_prompt_hash(sys_prompt)
@@ -578,7 +586,13 @@ class SessionOrchestrator:
         """Asynchronously extract `ADD / DELETE / NONE` at lowest `BACKGROUND` priority.
 
         Carbon Audit W-1: backfills any missing embeddings on CPU BEFORE acquiring the GPU lock.
+        When `current_axes` is omitted (`None`), snapshots the latest turn's composed steering
+        axes (`self.last_turn_axes`) so callers cannot accidentally drop or desync turn affect.
+        Pass `current_axes={}` explicitly to force zero-affect extraction.
         """
+        eff_current_axes = (
+            dict(current_axes) if current_axes is not None else dict(self.last_turn_axes)
+        )
         if ema_axes is not None:
             eff_ema = dict(ema_axes)
         elif self._last_turn_prev_ema is not None:
@@ -600,7 +614,7 @@ class SessionOrchestrator:
                 report = extractor.extract_and_apply(
                     user_text,
                     assistant_text,
-                    current_axes=current_axes,
+                    current_axes=eff_current_axes,
                     ema_axes=eff_ema,
                     pre_indexed=True,
                 )

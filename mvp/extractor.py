@@ -200,6 +200,7 @@ class MemoryExtractor:
         max_existing_chars: int = 1200,
         recent_delta_quota: int = 3,
         lexical_quota: int = 3,
+        inherit_affect_on_overwrite: bool = True,
     ) -> None:
         self.repo = repo
         self.llm = llm
@@ -210,6 +211,7 @@ class MemoryExtractor:
         self.max_existing_chars = max_existing_chars
         self.recent_delta_quota = recent_delta_quota
         self.lexical_quota = lexical_quota
+        self.inherit_affect_on_overwrite = bool(inherit_affect_on_overwrite)
 
     def ensure_embeddings_indexed(
         self, active_facts: Sequence[MemoryRecord] | None = None
@@ -367,11 +369,14 @@ class MemoryExtractor:
             if f.entity.strip() and f.attr.strip() and f.value.strip()
         }
         active_ea_values: dict[tuple[str, str], set[str]] = {}
+        active_ea_latest: dict[tuple[str, str], MemoryRecord] = {}
         for f in active_facts:
             if f.entity.strip() and f.attr.strip():
-                active_ea_values.setdefault((f.entity.strip(), f.attr.strip()), set()).add(
-                    f.value.strip()
-                )
+                key_ea = (f.entity.strip(), f.attr.strip())
+                active_ea_values.setdefault(key_ea, set()).add(f.value.strip())
+                prev_latest = active_ea_latest.get(key_ea)
+                if prev_latest is None or f.id > prev_latest.id:
+                    active_ea_latest[key_ea] = f
         active_ids = set(by_id.keys())
 
         arousal = compute_affective_arousal(current_axes, ema_axes=ema_axes)
@@ -438,6 +443,19 @@ class MemoryExtractor:
                 )
                 vividness = compute_vividness(arousal, surprise)
 
+                # Preserve affective afterglow attached to the overwritten fact when the
+                # correction turn does not override those axes (prevents losing memory tone
+                # on neutral attribute corrections like time/location updates).
+                affect_to_store = dict(clean_affect)
+                if self.inherit_affect_on_overwrite:
+                    affect_source = overwrite_target
+                    if affect_source is None and entity and attr:
+                        affect_source = active_ea_latest.get((entity, attr))
+                    if affect_source is not None and affect_source.affect_axes:
+                        merged_aff = affect_source.affect_dict()
+                        merged_aff.update(clean_affect)
+                        affect_to_store = filter_affective_axes(merged_aff)
+
                 new_id = self.repo.add_fact(
                     text,
                     entity=entity,
@@ -445,7 +463,7 @@ class MemoryExtractor:
                     value=value,
                     layer="delta",
                     vividness=vividness,
-                    affect_axes=clean_affect,
+                    affect_axes=affect_to_store,
                     embedding=emb_vec,
                 )
                 report.added_ids.append(new_id)
@@ -458,6 +476,19 @@ class MemoryExtractor:
                 if entity and attr and value:
                     active_triples.add(triple)
                     active_ea_values.setdefault((entity, attr), set()).add(value)
+                    active_ea_latest[(entity, attr)] = MemoryRecord(
+                        id=new_id,
+                        entity=entity,
+                        attr=attr,
+                        value=value,
+                        text=text,
+                        layer="delta",
+                        status="active",
+                        vividness=vividness,
+                        strength=vividness,
+                        affect_axes=tuple(sorted(affect_to_store.items())),
+                        has_embedding=emb_vec is not None,
+                    )
                 active_ids.add(new_id)
             elif op.op == "DELETE":
                 if op.fact_id is None or op.fact_id not in active_ids:

@@ -688,3 +688,147 @@ def test_exl3_lora_fastpath_sync_without_gpu() -> None:
     safe = sanitize_memory_block_text(inj)
     assert "</memory_state>" not in safe and "<|turn>" not in safe and "<|image|>" not in safe
     assert '<|"|>' not in safe and "<|tool|>" not in safe
+
+
+def test_base_epoch_cap_selects_highest_activation_and_preserves_id_order(tmp_path: Path) -> None:
+    """Base `<memory_state>` capping prevents 9.5k reseed loops while keeping prompt_hash stable."""
+    store = MemoryStore(tmp_path / "cap.db")
+    try:
+        t0 = 1_700_000_000.0
+        id_low1 = store.add_fact("天気は晴れだった。", entity="E1", attr="w", value="晴", layer="base", vividness=0.25, now=t0)
+        id_high1 = store.add_fact("大切な約束を交わした。", entity="E2", attr="p", value="約束", layer="base", vividness=0.95, now=t0)
+        id_mid = store.add_fact("駅前で本を買った。", entity="E3", attr="b", value="本", layer="base", vividness=0.55, now=t0)
+        id_high2 = store.add_fact("重要なパスワードを変更した。", entity="E4", attr="pw", value="新", layer="base", vividness=0.90, now=t0)
+
+        # Edge cases
+        assert store.list_active_epoch_facts(layer="base", now=t0, max_facts=0) == []
+        assert store.list_active_epoch_facts(layer="base", now=t0, max_chars=0) == []
+
+        # Top-2 by activation must pick high1 & high2, returned in deterministic id ASC order
+        capped = store.list_active_epoch_facts(layer="base", now=t0, max_facts=2)
+        assert [f.id for f in capped] == [id_high1, id_high2]
+
+        # Char budget keeps highest activation items within max_chars and drops lower ones
+        char_capped = store.list_active_epoch_facts(layer="base", now=t0, max_chars=30)
+        assert id_high1 in [f.id for f in char_capped]
+        assert id_low1 not in [f.id for f in char_capped]
+
+        # Orchestrator applies base_max_facts automatically when compiling Base prompt
+        fp = RuntimeFingerprint(llama_build="exl3", model_sha256="m", n_ctx=12288)
+        gw = _RecordingGateway(["OK"])
+        orch = SessionOrchestrator(store, gw, None, fp, base_max_facts=2, base_max_chars=500)
+        try:
+            orch.ensure_base_ready(now=t0)
+            assert "大切な約束を交わした。" in orch.base_system_prompt
+            assert "重要なパスワードを変更した。" in orch.base_system_prompt
+            assert "天気は晴れだった。" not in orch.base_system_prompt
+            assert "駅前で本を買った。" not in orch.base_system_prompt
+            assert orch.base_system_prompt.index("大切な約束") < orch.base_system_prompt.index("重要なパスワード")
+            _ = id_mid
+        finally:
+            orch.close()
+    finally:
+        store.close()
+
+
+def test_job_isolation_hooks_validation_warns_and_raises_strict() -> None:
+    """Missing ExLlamaV3 `Job` isolation methods must fail loudly (strict) or warn (non-strict)."""
+    from types import SimpleNamespace
+    from mvp.exl3_gateway import ExLlamaV3Gateway
+
+    gw = ExLlamaV3Gateway.__new__(ExLlamaV3Gateway)
+    gw._job_hooks_warned = False
+
+    incomplete_job = SimpleNamespace(hash_completed_page=lambda *_a, **_kw: None)
+    missing_non_strict = gw._verify_job_isolation_hooks(incomplete_job, strict=False)
+    assert missing_non_strict == ["Job.maybe_stash_recurrent"]
+    assert gw._job_hooks_warned is True
+
+    try:
+        gw._verify_job_isolation_hooks(incomplete_job, strict=True)
+        raise AssertionError("Expected RuntimeError when strict=True and Job hook is missing")
+    except RuntimeError as exc:
+        assert "Job.maybe_stash_recurrent" in str(exc)
+
+    try:
+        gw._verify_job_isolation_hooks(None, strict=True)
+        raise AssertionError("Expected RuntimeError when Job class is missing")
+    except RuntimeError as exc:
+        assert "Job" in str(exc)
+
+    complete_job = SimpleNamespace(
+        hash_completed_page=lambda *_a, **_kw: None,
+        maybe_stash_recurrent=lambda *_a, **_kw: None,
+    )
+    assert gw._verify_job_isolation_hooks(complete_job, strict=True) == []
+
+
+def test_overwrite_inherits_affect_axes_and_enqueue_defaults_to_last_turn_axes(tmp_path: Path) -> None:
+    """Overwrites preserve prior affective afterglow; enqueue_extraction snapshots last_turn_axes."""
+    store = MemoryStore(tmp_path / "aff_inherit.db")
+    try:
+        old_id = store.add_fact(
+            "去年、海辺のカフェで2時間待った。",
+            entity="海辺のカフェ",
+            attr="event",
+            value="2時間待機",
+            layer="base",
+            vividness=0.90,
+            affect_axes={"happy": -3.0, "frustration": 2.0},
+        )
+        gw = _RecordingGateway(
+            [
+                # 1. Neutral correction referencing overwrites_fact_id -> inherits happy=-3.0, frustration=2.0
+                f'{{"ops": [{{"op": "ADD", "entity": "海辺のカフェ", "attr": "event", "value": "3時間待機", "text": "去年、海辺のカフェで3時間待った。", "overwrites_fact_id": {old_id}}}]}}',
+                # 2. Follow-up overwrite with partial new affect -> overrides frustration, keeps happy=-3.0
+                '{"ops": [{"op": "ADD", "entity": "海辺のカフェ", "attr": "event", "value": "3時間半待機", "text": "去年、海辺のカフェで3時間半待った。"}]}',
+            ]
+        )
+        ext = MemoryExtractor(store, gw)
+        rep1 = ext.extract_and_apply("あ、2時間じゃなくて3時間待ったんだ。", current_axes={})
+        assert len(rep1.added_ids) == 1
+        rec1 = [f for f in store.list_facts(active_only=True) if f.id == rep1.added_ids[0]][0]
+        assert rec1.affect_dict() == {"frustration": 2.0, "happy": -3.0}
+
+        rep2 = ext.extract_and_apply("いや、正確に言うと3時間半だったかな。", current_axes={"frustration": 1.2})
+        assert len(rep2.added_ids) == 1
+        rec2 = [f for f in store.list_facts(active_only=True) if f.id == rep2.added_ids[0]][0]
+        assert rec2.affect_dict() == {"frustration": 1.2, "happy": -3.0}
+
+        # SessionOrchestrator.enqueue_extraction defaults `current_axes=None` to `last_turn_axes`,
+        # while explicit `current_axes={}` forces empty affect.
+        fp = RuntimeFingerprint(llama_build="exl3", model_sha256="m", n_ctx=12288)
+        gw_orch = _RecordingGateway(
+            [
+                '{"ops": [{"op": "ADD", "entity": "ユーザー", "attr": "trip", "value": "金沢", "text": "ユーザーは金沢へ行った。"}]}',
+                '{"ops": [{"op": "ADD", "entity": "ユーザー", "attr": "food", "value": "そば", "text": "ユーザーはそばを食べた。"}]}',
+            ]
+        )
+        orch = SessionOrchestrator(store, gw_orch, None, fp)
+        try:
+            orch.last_turn_axes = {"happy": 2.5, "curious": 1.0}
+            rep_def = orch.enqueue_extraction("金沢に行ってきたよ！").result(timeout=5.0)
+            rec_def = [f for f in store.list_facts(active_only=True) if f.id == rep_def.added_ids[0]][0]
+            assert rec_def.affect_dict() == {"curious": 1.0, "happy": 2.5}
+
+            rep_zero = orch.enqueue_extraction("あとそばも食べた。", current_axes={}).result(timeout=5.0)
+            rec_zero = [f for f in store.list_facts(active_only=True) if f.id == rep_zero.added_ids[0]][0]
+            assert rec_zero.affect_dict() == {}
+        finally:
+            orch.close()
+    finally:
+        store.close()
+
+
+def test_e2e_eval_helpers_speed_and_loop_detection() -> None:
+    """Validate pure CPU helpers added to `eval_e2e_exl3_emb2_rtx3060.py`."""
+    from types import SimpleNamespace
+    from mvp.eval_e2e_exl3_emb2_rtx3060 import _detect_degenerate_loop, _measure_chat_speed
+
+    sp = _measure_chat_speed(SimpleNamespace(predicted_n=64, predicted_ms=3200.0, wall_ms=3500.0))
+    assert sp == {"predicted_n": 64, "predicted_ms": 3200.0, "wall_ms": 3500.0, "decode_tps": 20.0}
+    assert _measure_chat_speed(SimpleNamespace(predicted_n=0, predicted_ms=0.0, wall_ms=10.0))["decode_tps"] == 0.0
+
+    assert _detect_degenerate_loop("……………………。") is True
+    assert _detect_degenerate_loop("あいうえあいうえあいうえあいうえ") is True
+    assert _detect_degenerate_loop("今日は良い天気ですね。また海沿いのカフェに行きましょう。") is False

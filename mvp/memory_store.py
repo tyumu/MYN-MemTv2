@@ -446,14 +446,23 @@ class MemoryStore:
         layer: str | None = None,
         now: float | None = None,
         min_activation: float = DEFAULT_FORGET_TAU,
+        max_facts: int | None = None,
+        max_chars: int | None = None,
     ) -> list[MemoryRecord]:
         """Return active facts whose power-law activation R_m(t) >= min_activation.
 
-        Original rows remain permanently in SQLite even when R_m(t) < tau.
+        When `max_facts` or `max_chars` is set, selects the highest-activation facts
+        within budget, then returns them sorted deterministically by `id ASC` so Base
+        `<memory_state>` prompt hashes and Prefix KV caches stay stable.
+        Original rows remain permanently in SQLite even when R_m(t) < tau or capped out.
         """
+        if max_facts is not None and max_facts <= 0:
+            return []
+        if max_chars is not None and max_chars <= 0:
+            return []
         ts = float(now) if now is not None else time.time()
         facts = self.list_facts(layer=layer, active_only=True)
-        out: list[MemoryRecord] = []
+        scored: list[tuple[float, MemoryRecord]] = []
         for rec in facts:
             dt_days = (
                 max(0.0, (ts - rec.last_recalled_at) / _SECONDS_PER_DAY)
@@ -464,8 +473,23 @@ class MemoryStore:
                 rec.strength, dt_days, t0_days=DEFAULT_T0_DAYS, beta=rec.decay_beta
             )
             if act >= min_activation:
-                out.append(rec)
-        return out
+                scored.append((act, rec))
+        if max_facts is None and max_chars is None:
+            return [rec for _, rec in scored]
+
+        scored.sort(key=lambda item: (item[0], item[1].id), reverse=True)
+        selected: list[MemoryRecord] = []
+        used_chars = 0
+        for _act, rec in scored:
+            if max_facts is not None and len(selected) >= max_facts:
+                break
+            line_len = len(rec.text) + 1
+            if max_chars is not None and used_chars + line_len > max_chars:
+                continue
+            selected.append(rec)
+            used_chars += line_len
+        selected.sort(key=lambda rec: rec.id)
+        return selected
 
     def update_fact_embedding(self, fact_id: int, embedding: Sequence[float]) -> bool:
         blob = pack_embedding(embedding)
@@ -789,7 +813,12 @@ class MemoryStore:
     # --- Distribution Export ("○○式ゆかり"): strips Layer 1 + non-anon logs + non-whitelisted/non-numeric instincts ---
 
     def export_distribution_snapshot(self) -> dict[str, Any]:
-        """Export persona distribution bundle with ZERO personal factual memories or PII."""
+        """Export persona distribution bundle with ZERO personal factual memories or format PII.
+
+        Note: `_PII_PATTERN` only enforces format-level screening (email / phone / postal code)
+        and does NOT detect free-form names or street addresses. Full "○○式ゆかり" distribution
+        requires an upstream Layer 2 LLM anonymization + verification pipeline.
+        """
         anon_logs = [
             log
             for log in self.list_internal_logs(anonymized_only=True)
